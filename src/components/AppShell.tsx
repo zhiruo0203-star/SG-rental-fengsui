@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 
 const LINKS = [
   { href: "/", label: "看房清单" },
+  { href: "/schedule", label: "看房日程" },
   { href: "/compare", label: "横向对比" },
   { href: "/import", label: "导入房源" },
   { href: "/properties/new", label: "新增" },

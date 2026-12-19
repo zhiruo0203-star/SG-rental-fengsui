@@ -49,6 +49,8 @@ export type Property = {
   pros: NoteItem[];
   cons: NoteItem[];
   viewingNotes: string | null;
+  viewingAt: string | null;
+  viewingLocationNote: string | null;
   fengShuiScore: number | null;
   fengShuiHeadline: string | null;
   coverPhotoId: number | null;
@@ -85,6 +87,8 @@ export type PropertyInput = {
   pros?: NoteItem[];
   cons?: NoteItem[];
   viewingNotes?: string | null;
+  viewingAt?: string | null;
+  viewingLocationNote?: string | null;
 };
 
 export const PRO_TAGS = [

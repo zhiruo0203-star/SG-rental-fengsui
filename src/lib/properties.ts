@@ -14,6 +14,7 @@ import {
   type Status,
 } from "./types";
 import { normalizeAgentContact, normalizeSgPhone } from "./phone";
+import { cleanViewingAt } from "./viewing";
 import { extractListingUrl } from "./extract";
 import { safeCoverImageUrl } from "./covers";
 import { sniffImage } from "./images";
@@ -47,6 +48,8 @@ type PropertyRow = {
   pros: NoteItem[] | string;
   cons: NoteItem[] | string;
   viewing_notes: string | null;
+  viewing_at: string | null;
+  viewing_location_note: string | null;
   feng_shui_score: number | null;
   feng_shui_headline: string | null;
   created_at: string | Date;
@@ -123,6 +126,8 @@ function mapProperty(row: PropertyRow, photos: PhotoMeta[]): Property {
     pros: asNotes(row.pros),
     cons: asNotes(row.cons),
     viewingNotes: row.viewing_notes,
+    viewingAt: cleanViewingAt(row.viewing_at),
+    viewingLocationNote: row.viewing_location_note,
     fengShuiScore: row.feng_shui_score,
     fengShuiHeadline: row.feng_shui_headline,
     coverPhotoId: cover?.id ?? null,
@@ -244,9 +249,10 @@ export async function createProperty(viewer: Viewer, input: PropertyInput, isSam
     `insert into properties (
       owner_sub, stage, is_sample, name, unit_number, property_type, district, nearest_mrt, walk_minutes,
       monthly_rent, size_sqft, bedrooms, bathrooms, lease_term, move_in_date, furnishing, status,
-      rating, agent_name, agent_phone, listing_url, cover_image_url, floorplan_image_url, address, description, notes, pros, cons, viewing_notes
+      rating, agent_name, agent_phone, listing_url, cover_image_url, floorplan_image_url, address, description, notes, pros, cons, viewing_notes,
+      viewing_at, viewing_location_note
     ) values (
-      $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27::jsonb,$28::jsonb,$29
+      $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27::jsonb,$28::jsonb,$29,$30,$31
     ) returning *`,
     [
       viewer.sub,
@@ -278,6 +284,8 @@ export async function createProperty(viewer: Viewer, input: PropertyInput, isSam
       JSON.stringify(cleanNotes(v.pros)),
       JSON.stringify(cleanNotes(v.cons)),
       cleanText(v.viewingNotes, 500),
+      cleanViewingAt(v.viewingAt),
+      cleanText(v.viewingLocationNote, 200),
     ],
   );
   return mapProperty(rows[0], []);
@@ -313,6 +321,8 @@ export async function updateProperty(viewer: Viewer, id: number, input: Property
     pros: input.pros ?? existing.pros,
     cons: input.cons ?? existing.cons,
     viewingNotes: input.viewingNotes === undefined ? existing.viewingNotes : input.viewingNotes,
+    viewingAt: input.viewingAt === undefined ? existing.viewingAt : input.viewingAt,
+    viewingLocationNote: input.viewingLocationNote === undefined ? existing.viewingLocationNote : input.viewingLocationNote,
   };
   const checked = validatePropertyInput(merged);
   if (!checked.ok) throw new Error(checked.error);
@@ -323,6 +333,7 @@ export async function updateProperty(viewer: Viewer, id: number, input: Property
       monthly_rent=$10, size_sqft=$11, bedrooms=$12, bathrooms=$13, lease_term=$14, move_in_date=$15,
       furnishing=$16, status=$17, rating=$18, agent_name=$19, agent_phone=$20, listing_url=$21,
       cover_image_url=$22, floorplan_image_url=$23, address=$24, description=$25, notes=$26, pros=$27::jsonb, cons=$28::jsonb, viewing_notes=$29,
+      viewing_at=$30, viewing_location_note=$31,
       updated_at=now()
      where id=$1 and owner_sub=$2 and stage=$3`,
     [
@@ -355,6 +366,8 @@ export async function updateProperty(viewer: Viewer, id: number, input: Property
       JSON.stringify(cleanNotes(v.pros)),
       JSON.stringify(cleanNotes(v.cons)),
       cleanText(v.viewingNotes, 500),
+      cleanViewingAt(v.viewingAt),
+      cleanText(v.viewingLocationNote, 200),
     ],
   );
   return getProperty(viewer, id);

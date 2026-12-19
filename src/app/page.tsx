@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CoverImage } from "@/components/CoverImage";
 import { NoteTags } from "@/components/NoteTags";
 import { StatusToggle } from "@/components/StatusToggle";
+import { ViewingBadge } from "@/components/ViewingBadge";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { api, money, unitPrice } from "@/lib/client";
 import { DISTRICTS, PROPERTY_TYPES, STATUSES, type Property, type Status } from "@/lib/types";
@@ -105,6 +106,10 @@ export default function HomePage() {
                   <h2>{item.name}</h2>
                   {item.isSample ? <span className="pill sample">示例房源</span> : null}
                 </div>
+                <ViewingBadge
+                  property={item}
+                  onSaved={(next) => setProperties((prev) => prev.map((row) => (row.id === next.id ? next : row)))}
+                />
                 {item.unitNumber ? <div className="unit-no">{item.unitNumber}</div> : <div className="meta">门牌未填</div>}
                 <StatusToggle
                   value={item.status}

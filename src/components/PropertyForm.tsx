@@ -5,6 +5,7 @@ import { PasteButton } from "@/components/PasteButton";
 import { extractListingUrl } from "@/lib/extract";
 import { whatsappLink } from "@/lib/phone";
 import { DISTRICTS, FURNISHINGS, LEASE_TERMS, PROPERTY_TYPES, STATUSES, type Property, type PropertyInput } from "@/lib/types";
+import { fromDateAndTime, toDateInput, toTimeInput } from "@/lib/viewing";
 
 const empty: PropertyInput = {
   name: "",
@@ -30,6 +31,8 @@ const empty: PropertyInput = {
   description: "",
   notes: "",
   viewingNotes: "",
+  viewingAt: "",
+  viewingLocationNote: "",
 };
 
 function numOrNull(value: string): number | null {
@@ -74,6 +77,8 @@ export function PropertyForm({
             moveInDate: form.moveInDate || null,
             listingUrl: form.listingUrl || null,
             coverImageUrl: form.coverImageUrl || null,
+            viewingAt: form.viewingAt || null,
+            viewingLocationNote: form.viewingLocationNote || null,
           });
         } catch (err) {
           setError(err instanceof Error ? err.message : "保存失败");
@@ -206,6 +211,27 @@ export function PropertyForm({
         </label>
         <label className="field span-2">房源介绍
           <textarea value={form.description || ""} onChange={(e) => set("description", e.target.value)} />
+        </label>
+        <label className="field">看房日期
+          <input
+            type="date"
+            value={toDateInput(form.viewingAt)}
+            onChange={(e) => set("viewingAt", fromDateAndTime(e.target.value, toTimeInput(form.viewingAt)) || "")}
+          />
+        </label>
+        <label className="field">看房时间
+          <input
+            type="time"
+            value={toTimeInput(form.viewingAt)}
+            onChange={(e) => set("viewingAt", fromDateAndTime(toDateInput(form.viewingAt), e.target.value) || "")}
+          />
+        </label>
+        <label className="field span-2">看房集合地点
+          <input
+            value={form.viewingLocationNote || ""}
+            onChange={(e) => set("viewingLocationNote", e.target.value)}
+            placeholder="可选，只保存在你自己的看房本"
+          />
         </label>
         <label className="field span-2">看房时间备注
           <input value={form.viewingNotes || ""} onChange={(e) => set("viewingNotes", e.target.value)} />

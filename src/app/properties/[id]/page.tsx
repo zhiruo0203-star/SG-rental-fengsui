@@ -8,6 +8,7 @@ import { NoteTags } from "@/components/NoteTags";
 import { StatusToggle } from "@/components/StatusToggle";
 import { FengShuiStudio } from "@/components/FengShuiStudio";
 import { PropertyForm } from "@/components/PropertyForm";
+import { ViewingBadge } from "@/components/ViewingBadge";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { api, money, photoUrl, unitPrice } from "@/lib/client";
 import { CON_TAGS, PRO_TAGS, type NoteItem, type Property } from "@/lib/types";
@@ -104,6 +105,9 @@ export default function PropertyDetailPage() {
         <div>
           <h1>{property.name}</h1>
           {property.unitNumber ? <div className="unit-no" style={{ marginTop: 8 }}>{property.unitNumber}</div> : <p className="meta">门牌未填</p>}
+          <div style={{ marginTop: 10 }}>
+            <ViewingBadge property={property} onSaved={setProperty} />
+          </div>
           <p>
             {property.isSample ? "示例房源 · " : ""}
             {property.propertyType} · {property.district || "邮区未填"} · {money(property.monthlyRent)}/月
@@ -167,6 +171,7 @@ export default function PropertyDetailPage() {
           ) : null}
           {property.fengShuiHeadline ? <p>{property.fengShuiHeadline}</p> : null}
           {property.description ? <p>{property.description}</p> : null}
+          {property.viewingLocationNote ? <p className="meta">集合地点：{property.viewingLocationNote}</p> : null}
           {property.viewingNotes ? <p className="meta">看房备注：{property.viewingNotes}</p> : null}
           {property.agentName || property.agentPhone ? <p className="meta">中介：{property.agentName || "未填"} {property.agentPhone || ""}</p> : null}
           <div className="actions">

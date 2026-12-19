@@ -5,9 +5,11 @@ import { useEffect, useMemo, useState } from "react";
 import { CoverImage } from "@/components/CoverImage";
 import { NoteTags } from "@/components/NoteTags";
 import { StatusToggle } from "@/components/StatusToggle";
+import { ViewingBadge } from "@/components/ViewingBadge";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { api, money } from "@/lib/client";
 import type { Property } from "@/lib/types";
+import { formatViewingBadge } from "@/lib/viewing";
 
 export default function ComparePage() {
   const [properties, setProperties] = useState<Property[]>([]);
@@ -81,6 +83,10 @@ export default function ComparePage() {
                     <Link href={`/properties/${item.id}`}>{item.name}</Link>
                     <CoverImage property={item} className="compare-thumb" />
                     {item.unitNumber ? <div className="unit-no">{item.unitNumber}</div> : null}
+                    <ViewingBadge
+                      property={item}
+                      onSaved={(next) => setProperties((prev) => prev.map((row) => (row.id === next.id ? next : row)))}
+                    />
                     {item.isSample ? <div className="pill sample">示例房源</div> : null}
                   </th>
                 ))}
@@ -107,6 +113,7 @@ export default function ComparePage() {
                 ))}
               </tr>
               <tr><td>门牌</td>{rows.map((item) => <td key={item.id}>{item.unitNumber || "—"}</td>)}</tr>
+              <tr><td>看房</td>{rows.map((item) => <td key={item.id}>{item.viewingAt ? `${formatViewingBadge(item.viewingAt)}${item.viewingLocationNote ? ` · ${item.viewingLocationNote}` : ""}` : "未安排"}</td>)}</tr>
               <tr><td>月租</td>{rows.map((item) => <td key={item.id}>{money(item.monthlyRent)}/月</td>)}</tr>
               <tr><td>面积</td>{rows.map((item) => <td key={item.id}>{item.sizeSqft ?? "—"} sqft</td>)}</tr>
               <tr><td>单价</td>{rows.map((item) => <td key={item.id}>{item.pricePerSqft ? `S$${item.pricePerSqft.toFixed(2)}` : "—"}</td>)}</tr>
