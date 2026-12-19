@@ -1,5 +1,5 @@
 export const PROPERTY_TYPES = ["Condo", "HDB", "Landed", "Serviced Apt"] as const;
-export const STATUSES = ["待看", "已看", "备选", "已淘汰", "已定"] as const;
+export const STATUSES = ["待看", "联系中", "已看", "备选", "已淘汰", "已定"] as const;
 export const FURNISHINGS = ["全配", "半配", "空房"] as const;
 export const LEASE_TERMS = ["1年", "2年"] as const;
 export const DISTRICTS = Array.from({ length: 28 }, (_, i) => `D${String(i + 1).padStart(2, "0")}`);

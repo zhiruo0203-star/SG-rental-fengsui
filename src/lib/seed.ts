@@ -1,238 +1,217 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import { sql } from "./db";
 import type { Viewer } from "./auth";
-import { createProperty, insertPhoto, listProperties } from "./properties";
-import { saveFengShui } from "./fengshui-store";
-import type { Checklist, Pin, SittingId } from "./fengshui";
+import { createProperty, listProperties } from "./properties";
+import type { PropertyInput } from "./types";
 
-async function sampleFile(name: string): Promise<Buffer> {
-  return readFile(path.join(process.cwd(), "public", "samples", name));
-}
+const SEED_VERSION = 2;
+
+const REAL_LISTINGS: PropertyInput[] = [
+  {
+    name: "Leonie Condotel",
+    unitNumber: "待确认（已问中介）",
+    propertyType: "Condo",
+    district: "D09",
+    nearestMrt: "Great World",
+    walkMinutes: 2,
+    monthlyRent: 12700,
+    sizeSqft: 2272,
+    bedrooms: 4,
+    bathrooms: 4,
+    status: "待看",
+    agentName: "Cassie Ang (ERA)",
+    agentPhone: "+65 9838 8631",
+    listingUrl: "https://www.propertyguru.com.sg/l/500335472",
+    address: "2 Leonie Hill Road (S) 239192",
+    description: "D09 Condo，4房4卫，2,272 sqft。已告知有 1 只金毛 + 1 只布偶猫，目前无异议。已有中介转发的高清文件待看。",
+    notes: "看房已确认。Cassie 在海外，看房后跟进。",
+    viewingNotes: "周一 2026年12月21日 11:30 AM (SGT) — 大堂圣诞树旁见房东代表 Ms Betty",
+    pros: [{ id: "p1", text: "近地铁" }, { id: "p2", text: "可养宠物" }],
+  },
+  {
+    name: "Caribbean at Keppel Bay (Penthouse)",
+    unitNumber: "待确认",
+    propertyType: "Condo",
+    district: "D04",
+    nearestMrt: "HarbourFront",
+    monthlyRent: 13900,
+    sizeSqft: 3208,
+    bedrooms: 4,
+    status: "待看",
+    agentName: "Martin Ng",
+    agentPhone: "+65 9438 8898",
+    listingUrl: "https://www.propertyguru.com.sg/l/500248996",
+    address: "Keppel Bay",
+    description: "Condo Penthouse，私人电梯 + 屋顶露台顶层复式。房源正文原标价 S$17,000，当前谈价/挂牌 S$13,900/月。",
+    notes: "私人电梯 + 屋顶露台。",
+    viewingNotes: "周日 2026年12月20日 3:30 PM (SGT) 已确认",
+    pros: [{ id: "p1", text: "视野开阔" }],
+  },
+  {
+    name: "Elizabeth Heights",
+    unitNumber: "#02-08",
+    propertyType: "Condo",
+    district: "D09",
+    nearestMrt: "Orchard",
+    monthlyRent: 11000,
+    sizeSqft: 2530,
+    bedrooms: 4,
+    bathrooms: 4,
+    status: "待看",
+    agentName: "Richard Lin (林志康)",
+    agentPhone: "+65 9229 2228",
+    listingUrl: "https://www.propertyguru.com.sg/l/500348276",
+    address: "District 09",
+    description: "永久地契 Freehold Condo。每间卧室带独立卫浴。挂牌 S$11,000/月（正文写 S$11,200 可议），在 S$12,000 预算内。",
+    notes: "中介回复时误写成 Sat 430pm?，看房时间待二次确认。",
+    viewingNotes: "拟定周日 2026年12月20日 4:30 PM (SGT)，待二次确认",
+    pros: [{ id: "p1", text: "租金合适" }],
+  },
+  {
+    name: "The Sail @ Marina Bay",
+    unitNumber: "#52-06",
+    propertyType: "Condo",
+    district: "D01",
+    nearestMrt: "Marina Bay",
+    monthlyRent: 14800,
+    bedrooms: 4,
+    furnishing: "全配",
+    status: "联系中",
+    agentName: "Vevien Ong (PropNex)",
+    agentPhone: "+65 9223 9930",
+    listingUrl: "https://www.propertyguru.com.sg/l/500275125",
+    address: "Marina Bay",
+    description: "52楼高层全海湾景，全配，可即刻入住。房东希望接近 S$14,800，超出 S$12,000 预算；看完房可谈。",
+    notes: "中介正在安排看房。",
+    viewingNotes: "联系中，待安排看房",
+    cons: [{ id: "c1", text: "租金偏高" }],
+    pros: [{ id: "p1", text: "视野开阔" }, { id: "p2", text: "家具齐全" }],
+  },
+  {
+    name: "Brentwood Villas",
+    propertyType: "Landed",
+    district: "D09",
+    nearestMrt: "Somerset",
+    monthlyRent: 13500,
+    sizeSqft: 2242,
+    bedrooms: 4,
+    moveInDate: "2027-02-01",
+    status: "备选",
+    agentName: "Belverie Tang (邓瑞霞)",
+    agentPhone: "+65 9692 7132",
+    address: "Lloyd Road",
+    description: "2-storey Landed Cluster House。S$13,500 + GST，2027年2月可入住。原 Leonie Condotel 单层租完后中介新推荐，暂未发链接。",
+    notes: "租金另计 GST。暂未发 PropertyGuru 链接。",
+  },
+  {
+    name: "Hansville",
+    propertyType: "Condo",
+    district: "D10",
+    nearestMrt: "Sixth Avenue",
+    walkMinutes: 15,
+    monthlyRent: 12000,
+    bedrooms: 4,
+    leaseTerm: "2年",
+    status: "联系中",
+    agentName: "Charmayne Yap",
+    agentPhone: "+65 8800 3368",
+    listingUrl: "https://www.propertyguru.com.sg/l/24003284",
+    address: "District 10",
+    description: "挑高拱形天花板带天窗 + 佣人房。最低租期 2 年，符合 S$12,000 预算。",
+    notes: "已发咨询，暂未回复。",
+    viewingNotes: "已发咨询，等待回复",
+    pros: [{ id: "p1", text: "租金合适" }],
+  },
+  {
+    name: "Wing on Life Garden",
+    propertyType: "Condo",
+    district: "D10",
+    nearestMrt: "Stevens / Newton",
+    monthlyRent: 14800,
+    sizeSqft: 3305,
+    bedrooms: 4,
+    status: "已淘汰",
+    agentName: "Celia Chong (张瑂籣)",
+    agentPhone: "+65 9831 3355",
+    listingUrl: "https://www.propertyguru.com.sg/l/21121140",
+    address: "District 10",
+    description: "4 间套房 + 佣人房，3,305 sqft。",
+    notes: "中介明确回复 \"sorry no pets\"，因家里有金毛和布偶猫已淘汰。",
+    cons: [{ id: "c1", text: "不可养宠物" }],
+  },
+  {
+    name: "Leonie Condotel (Penthouse — Belverie)",
+    propertyType: "Condo",
+    district: "D09",
+    nearestMrt: "Great World",
+    walkMinutes: 2,
+    monthlyRent: 17500,
+    sizeSqft: 4843,
+    bedrooms: 4,
+    moveInDate: "2027-02-05",
+    status: "已淘汰",
+    agentName: "Belverie Tang (邓瑞霞)",
+    agentPhone: "+65 9692 7132",
+    listingUrl: "https://www.propertyguru.com.sg/l/24417920",
+    address: "Leonie Hill",
+    description: "Condo Penthouse，4房 + 佣人房。可养宠、无中介费。单层户型全部已租完，仅剩 4,843 sqft 顶层复式。",
+    notes: "S$17,500 + GST，2027年2月5日起。超出预算已淘汰。",
+    cons: [{ id: "c1", text: "租金偏高" }],
+    pros: [{ id: "p1", text: "可养宠物" }],
+  },
+];
 
 async function prefs(viewer: Viewer) {
-  const rows = await sql<{ samples_cleared: boolean }>(
-    `select samples_cleared from viewer_prefs where owner_sub=$1 and stage=$2`,
+  const rows = await sql<{ samples_cleared: boolean; seed_version: number | null }>(
+    `select samples_cleared, seed_version from viewer_prefs where owner_sub=$1 and stage=$2`,
     [viewer.sub, viewer.stage],
   );
   return rows[0] ?? null;
 }
 
-const SAMPLE_UNITS: Record<string, string> = {
-  "The Sail @ Marina Bay": "Tower 1 #32-08",
-  "Tampines GreenRidges": "Blk 861 #09-12",
-  "Holland Residences": "Blk 8 #12-03",
-};
+async function markSeeded(viewer: Viewer) {
+  await sql(
+    `insert into viewer_prefs (owner_sub, stage, samples_cleared, seed_version)
+     values ($1,$2,false,$3)
+     on conflict (owner_sub, stage) do update set seed_version=$3, samples_cleared=false`,
+    [viewer.sub, viewer.stage, SEED_VERSION],
+  );
+}
 
-async function fillSampleUnits(viewer: Viewer) {
-  for (const [name, unitNumber] of Object.entries(SAMPLE_UNITS)) {
-    await sql(
-      `update properties
-       set unit_number = $1
-       where owner_sub = $2 and stage = $3 and is_sample = true and name = $4
-         and (unit_number is null or unit_number = '')`,
-      [unitNumber, viewer.sub, viewer.stage, name],
-    );
+function listingKey(item: { name: string; listingUrl?: string | null; agentPhone?: string | null }) {
+  return `${item.listingUrl || ""}|${item.name}|${item.agentPhone || ""}`;
+}
+
+async function seedRealListings(viewer: Viewer) {
+  const existing = await listProperties(viewer);
+  const seen = new Set(existing.map((item) => listingKey(item)));
+  for (const listing of REAL_LISTINGS) {
+    const key = listingKey({
+      name: listing.name,
+      listingUrl: listing.listingUrl ?? null,
+      agentPhone: listing.agentPhone ?? null,
+    });
+    if (seen.has(key) || existing.some((item) => item.name === listing.name && item.listingUrl === (listing.listingUrl ?? null))) {
+      continue;
+    }
+    await createProperty(viewer, listing, false);
   }
 }
 
 export async function ensureSamples(viewer: Viewer) {
-  const existing = await listProperties(viewer);
-  if (existing.length > 0) {
-    await fillSampleUnits(viewer);
-    return listProperties(viewer);
-  }
+  await sql(`delete from properties where owner_sub=$1 and stage=$2 and is_sample=true`, [viewer.sub, viewer.stage]);
   const pref = await prefs(viewer);
-  if (pref?.samples_cleared) return existing;
-  await seedSamples(viewer);
+  if ((pref?.seed_version ?? 0) < SEED_VERSION) {
+    await seedRealListings(viewer);
+    await markSeeded(viewer);
+  }
   return listProperties(viewer);
 }
 
 export async function clearSamples(viewer: Viewer) {
   await sql(`delete from properties where owner_sub=$1 and stage=$2 and is_sample=true`, [viewer.sub, viewer.stage]);
-  await sql(
-    `insert into viewer_prefs (owner_sub, stage, samples_cleared) values ($1,$2,true)
-     on conflict (owner_sub, stage) do update set samples_cleared=true`,
-    [viewer.sub, viewer.stage],
-  );
 }
 
 export async function restoreSamples(viewer: Viewer) {
-  await sql(`delete from properties where owner_sub=$1 and stage=$2 and is_sample=true`, [viewer.sub, viewer.stage]);
-  await sql(
-    `insert into viewer_prefs (owner_sub, stage, samples_cleared) values ($1,$2,false)
-     on conflict (owner_sub, stage) do update set samples_cleared=false`,
-    [viewer.sub, viewer.stage],
-  );
-  await seedSamples(viewer);
-}
-
-async function attachSampleImages(viewer: Viewer, propertyId: number, cover: string, floor: string) {
-  const coverBytes = await sampleFile(cover);
-  const floorBytes = await sampleFile(floor);
-  await insertPhoto(viewer, propertyId, "cover", "image/svg+xml", cover, coverBytes);
-  const plan = await insertPhoto(viewer, propertyId, "floorplan", "image/svg+xml", floor, floorBytes);
-  return plan?.id ?? null;
-}
-
-async function seedSamples(viewer: Viewer) {
-  const sail = await createProperty(
-    viewer,
-    {
-      name: "The Sail @ Marina Bay",
-      unitNumber: "Tower 1 #32-08",
-      propertyType: "Condo",
-      district: "D01",
-      nearestMrt: "Raffles Place",
-      walkMinutes: 6,
-      monthlyRent: 5200,
-      sizeSqft: 936,
-      bedrooms: 2,
-      bathrooms: 2,
-      leaseTerm: "2年",
-      moveInDate: "2027-02-01",
-      furnishing: "全配",
-      status: "备选",
-      rating: 4,
-      agentName: "示例中介 林小姐",
-      agentPhone: "81230001",
-      address: "2 Marina Boulevard",
-      description: "示例房源。高楼两房，步行到莱佛士坊地铁站约 6 分钟，家具齐全。",
-      notes: "晚上看过一次，客厅夜景很好，但管理费要再问清楚。",
-      pros: [
-        { id: "p1", text: "近地铁" },
-        { id: "p2", text: "视野开阔" },
-        { id: "p3", text: "家具齐全" },
-      ],
-      cons: [
-        { id: "c1", text: "租金偏高" },
-        { id: "c2", text: "面积偏小" },
-      ],
-      viewingNotes: "周六下午已看，采光不错。",
-    },
-    true,
-  );
-  const sailPlan = await attachSampleImages(viewer, sail.id, "sail-cover.svg", "sail-floorplan.svg");
-  await saveFengShui(viewer, sail.id, {
-    northDeg: 0,
-    sitting: "坐北朝南" satisfies SittingId,
-    floorplanPhotoId: sailPlan,
-      pins: [
-      { id: "d1", kind: "door", x: 52, y: 94 },
-      { id: "m1", kind: "master", x: 21, y: 25 },
-      { id: "b1", kind: "bedroom", x: 81, y: 25 },
-      { id: "k1", kind: "kitchen", x: 58, y: 59 },
-      { id: "t1", kind: "bath", x: 52, y: 25 },
-      { id: "l1", kind: "living", x: 32, y: 62 },
-      { id: "a1", kind: "balcony", x: 70, y: 84 },
-    ] satisfies Pin[],
-    checklist: { lightAir: true } satisfies Checklist,
-    birthYear: null,
-    gender: null,
-  });
-
-  const hdb = await createProperty(
-    viewer,
-    {
-      name: "Tampines GreenRidges",
-      unitNumber: "Blk 861 #09-12",
-      propertyType: "HDB",
-      district: "D18",
-      nearestMrt: "Tampines",
-      walkMinutes: 9,
-      monthlyRent: 3200,
-      sizeSqft: 990,
-      bedrooms: 3,
-      bathrooms: 2,
-      leaseTerm: "1年",
-      moveInDate: "2027-01-15",
-      furnishing: "半配",
-      status: "已看",
-      rating: 3,
-      agentName: "示例中介 黄先生",
-      agentPhone: "91230002",
-      address: "Tampines Street 86",
-      description: "示例房源。三房式组屋，空间比市中心公寓宽，到淡滨尼地铁约 9 分钟。",
-      notes: "厨房偏旧，房东愿意补一套炉具。",
-      pros: [
-        { id: "p1", text: "租金合适" },
-        { id: "p2", text: "通风好" },
-      ],
-      cons: [
-        { id: "c1", text: "装修旧" },
-        { id: "c2", text: "走路偏远" },
-      ],
-      viewingNotes: "周日上午看房，走廊有一点味道。",
-    },
-    true,
-  );
-  const hdbPlan = await attachSampleImages(viewer, hdb.id, "tampines-cover.svg", "tampines-floorplan.svg");
-  await saveFengShui(viewer, hdb.id, {
-    northDeg: 0,
-    sitting: "坐北朝南",
-    floorplanPhotoId: hdbPlan,
-    pins: [
-      { id: "d1", kind: "door", x: 14, y: 90 },
-      { id: "m1", kind: "master", x: 22, y: 28 },
-      { id: "b1", kind: "bedroom", x: 48, y: 28 },
-      { id: "b2", kind: "bedroom", x: 76, y: 28 },
-      { id: "k1", kind: "kitchen", x: 60, y: 56 },
-      { id: "t1", kind: "bath", x: 82, y: 56 },
-      { id: "l1", kind: "living", x: 28, y: 68 },
-      { id: "a1", kind: "balcony", x: 72, y: 84 },
-    ],
-    checklist: { kitchenBathNear: true, lightAir: true },
-    birthYear: null,
-    gender: null,
-  });
-
-  const holland = await createProperty(
-    viewer,
-    {
-      name: "Holland Residences",
-      unitNumber: "Blk 8 #12-03",
-      propertyType: "Condo",
-      district: "D10",
-      nearestMrt: "Holland Village",
-      walkMinutes: 8,
-      monthlyRent: 4500,
-      sizeSqft: 710,
-      bedrooms: 1,
-      bathrooms: 1,
-      leaseTerm: "1年",
-      moveInDate: "2027-03-01",
-      furnishing: "全配",
-      status: "待看",
-      rating: null,
-      agentName: "示例中介 陈先生",
-      agentPhone: "81230003",
-      address: "Holland Avenue",
-      description: "示例房源。荷兰村一房，户型有缺角，主窗偏西，适合对比西晒和通勤。",
-      notes: "还没约看，先放进清单。",
-      pros: [{ id: "p1", text: "楼下便利" }],
-      cons: [
-        { id: "c1", text: "西晒" },
-        { id: "c2", text: "面积偏小" },
-      ],
-      viewingNotes: "中介说下周可以看。",
-    },
-    true,
-  );
-  const hollandPlan = await attachSampleImages(viewer, holland.id, "holland-cover.svg", "holland-floorplan.svg");
-  await saveFengShui(viewer, holland.id, {
-    northDeg: 90,
-    sitting: "坐西朝东",
-    floorplanPhotoId: hollandPlan,
-    pins: [
-      { id: "d1", kind: "door", x: 30, y: 88 },
-      { id: "m1", kind: "master", x: 38, y: 30 },
-      { id: "k1", kind: "kitchen", x: 60, y: 58 },
-      { id: "t1", kind: "bath", x: 80, y: 58 },
-      { id: "l1", kind: "living", x: 72, y: 30 },
-      { id: "a1", kind: "balcony", x: 72, y: 82 },
-    ],
-    checklist: { missingCorner: true, westSun: true, doorKitchen: false },
-    birthYear: null,
-    gender: null,
-  });
+  await seedRealListings(viewer);
+  await markSeeded(viewer);
 }

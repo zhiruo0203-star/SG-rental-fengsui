@@ -47,8 +47,6 @@ export default function HomePage() {
     });
   }, [properties, status, district, type, query, sort]);
 
-  const hasSamples = properties.some((item) => item.isSample);
-
   return (
     <main className="page">
       <div className="hero">
@@ -59,41 +57,7 @@ export default function HomePage() {
         <Link className="btn primary" href="/properties/new">新增房源</Link>
       </div>
 
-      {!loaded ? <div className="panel empty">正在打开看房清单…</div> : hasSamples ? (
-        <div className="notice">
-          下面带有「示例房源」的是练习数据，方便先试对比表和风水罗盘。
-          <button
-            className="btn amber"
-            style={{ marginLeft: 10 }}
-            onClick={async () => {
-              const data = await api<{ properties: Property[] }>("/api/samples", {
-                method: "POST",
-                body: JSON.stringify({ action: "clear" }),
-              });
-              setProperties(data.properties);
-            }}
-          >
-            一键清除示例
-          </button>
-        </div>
-      ) : (
-        <div className="notice ok">
-          示例已清除。
-          <button
-            className="btn"
-            style={{ marginLeft: 10 }}
-            onClick={async () => {
-              const data = await api<{ properties: Property[] }>("/api/samples", {
-                method: "POST",
-                body: JSON.stringify({ action: "restore" }),
-              });
-              setProperties(data.properties);
-            }}
-          >
-            恢复示例房源
-          </button>
-        </div>
-      )}
+      {!loaded ? <div className="panel empty">正在打开看房清单…</div> : null}
 
       <div className="toolbar">
         <input placeholder="搜索楼盘、门牌或地铁" value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -159,6 +123,7 @@ export default function HomePage() {
                   <Link className="btn primary" href={`/properties/${item.id}`}>打开</Link>
                   <Link className="btn" href={`/properties/${item.id}#fengshui`}>风水</Link>
                   <WhatsAppButton phone={item.agentPhone} name={item.name} unitNumber={item.unitNumber} />
+                  {item.listingUrl ? <a className="btn" href={item.listingUrl} target="_blank" rel="noreferrer">PropertyGuru</a> : null}
                 </div>
               </div>
             </article>

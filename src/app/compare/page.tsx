@@ -100,7 +100,7 @@ export default function ComparePage() {
                   <td key={item.id}>
                     <div className="actions">
                       <WhatsAppButton phone={item.agentPhone} name={item.name} unitNumber={item.unitNumber} />
-                      {item.listingUrl ? <a className="btn" href={item.listingUrl} target="_blank" rel="noreferrer">原房源链接</a> : <span className="meta">无房源链接</span>}
+                      {item.listingUrl ? <a className="btn" href={item.listingUrl} target="_blank" rel="noreferrer">PropertyGuru</a> : <span className="meta">无房源链接</span>}
                     </div>
                   </td>
                 ))}
