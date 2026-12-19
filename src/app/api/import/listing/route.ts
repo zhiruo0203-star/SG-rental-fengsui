@@ -1,5 +1,5 @@
 import { json, rejectCrossSite, requireViewer } from "@/lib/auth";
-import { extractFromText } from "@/lib/extract";
+import { extractFromText, extractListingUrl } from "@/lib/extract";
 import { fetchListing } from "@/lib/listing-fetch";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +18,17 @@ export async function POST(request: Request) {
   }
 
   if (!body.url?.trim()) return json({ error: "请粘贴房源链接。" }, 400);
-  const result = await fetchListing(body.url.trim());
+  const listingUrl = extractListingUrl(body.url);
+  if (!listingUrl) {
+    return json({
+      ok: false,
+      blocked: false,
+      hint: "没有找到 PropertyGuru、99.co、EdgeProp 或 SRX 的 https 房源链接。可以把整段分享文字贴进来，系统会自动抽出链接。",
+      sourceUrl: null,
+      extracted: extractFromText(body.url),
+    });
+  }
+  const result = await fetchListing(listingUrl);
   if (!result.ok) {
     return json({
       ok: false,

@@ -1,5 +1,5 @@
 import { load } from "cheerio";
-import { extractFromText, safeListingUrl } from "./extract";
+import { extractFromText, extractListingUrl, safeListingUrl } from "./extract";
 import { extractWhatsAppUrl, normalizeAgentContact, normalizeSgPhone, parseWhatsAppUrl } from "./phone";
 
 const MAX_BYTES = 1_500_000;
@@ -193,7 +193,7 @@ async function fetchAllowlisted(startUrl: string): Promise<{ url: string; html: 
 }
 
 export async function fetchListing(rawUrl: string): Promise<ListingFetchResult> {
-  const sourceUrl = safeListingUrl(rawUrl);
+  const sourceUrl = extractListingUrl(rawUrl);
   if (!sourceUrl) {
     return {
       ok: false,

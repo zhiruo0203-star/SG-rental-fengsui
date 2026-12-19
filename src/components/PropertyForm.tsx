@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { PasteButton } from "@/components/PasteButton";
+import { extractListingUrl } from "@/lib/extract";
 import { whatsappLink } from "@/lib/phone";
 import { DISTRICTS, FURNISHINGS, LEASE_TERMS, PROPERTY_TYPES, STATUSES, type Property, type PropertyInput } from "@/lib/types";
 
@@ -152,10 +154,18 @@ export function PropertyForm({
         </label>
         <label className="field span-2">中介电话或 WhatsApp 链接
           <input
+            type="text"
             value={form.agentPhone || ""}
             onChange={(e) => set("agentPhone", e.target.value)}
+            onPaste={(e) => {
+              const text = e.clipboardData.getData("text");
+              if (!text) return;
+              e.preventDefault();
+              set("agentPhone", text.trim());
+            }}
             placeholder="9123 4567 / +65 91234567 / https://wa.me/6591234567"
           />
+          <PasteButton onPasteText={(text) => set("agentPhone", text.trim())} onError={setError} />
           {whatsappLink(form.agentPhone, { name: form.name, unitNumber: form.unitNumber }) ? (
             <span className="meta">保存后可一键打开 WhatsApp 联系中介。</span>
           ) : form.agentPhone ? (
@@ -166,7 +176,23 @@ export function PropertyForm({
           <input value={form.address || ""} onChange={(e) => set("address", e.target.value)} />
         </label>
         <label className="field span-2">房源链接
-          <input value={form.listingUrl || ""} onChange={(e) => set("listingUrl", e.target.value)} placeholder="https://www.propertyguru.com.sg/..." />
+          <input
+            type="text"
+            inputMode="url"
+            value={form.listingUrl || ""}
+            onChange={(e) => set("listingUrl", e.target.value)}
+            onPaste={(e) => {
+              const text = e.clipboardData.getData("text");
+              if (!text) return;
+              e.preventDefault();
+              set("listingUrl", extractListingUrl(text) ?? text.trim());
+            }}
+            placeholder="https://www.propertyguru.com.sg/..."
+          />
+          <PasteButton
+            onPasteText={(text) => set("listingUrl", extractListingUrl(text) ?? text.trim())}
+            onError={setError}
+          />
         </label>
         <label className="field span-2">房源介绍
           <textarea value={form.description || ""} onChange={(e) => set("description", e.target.value)} />

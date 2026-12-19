@@ -43,6 +43,17 @@ export function isListingHost(hostname: string): boolean {
   return allowed.includes(host);
 }
 
+export function extractListingUrl(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const direct = safeListingUrl(raw);
+  if (direct) return direct;
+  for (const link of extractLinks(raw)) {
+    const safe = safeListingUrl(link);
+    if (safe) return safe;
+  }
+  return null;
+}
+
 export function safeListingUrl(raw: string | null | undefined): string | null {
   if (!raw) return null;
   try {

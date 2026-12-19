@@ -14,7 +14,7 @@ import {
   type Status,
 } from "./types";
 import { normalizeAgentContact, normalizeSgPhone } from "./phone";
-import { safeListingUrl } from "./extract";
+import { extractListingUrl } from "./extract";
 
 type PropertyRow = {
   id: string | number;
@@ -206,7 +206,7 @@ export function validatePropertyInput(input: PropertyInput, partial = false): { 
   if (input.rating != null && (input.rating < 1 || input.rating > 5 || !Number.isInteger(input.rating))) {
     return { ok: false, error: "评分须为 1 到 5 星。" };
   }
-  if (input.listingUrl && !safeListingUrl(input.listingUrl) && !/^https:\/\/example\.invalid\//.test(input.listingUrl)) {
+  if (input.listingUrl && !extractListingUrl(input.listingUrl) && !/^https:\/\/example\.invalid\//.test(input.listingUrl)) {
     // allow empty; non-allowlisted URLs are dropped rather than stored as open links
   }
   return {
@@ -215,7 +215,7 @@ export function validatePropertyInput(input: PropertyInput, partial = false): { 
       ...input,
       name: name ?? input.name,
       agentPhone: input.agentPhone ? normalizeAgentContact(input.agentPhone) : null,
-      listingUrl: input.listingUrl ? safeListingUrl(input.listingUrl) : null,
+      listingUrl: input.listingUrl ? extractListingUrl(input.listingUrl) : null,
     },
   };
 }
@@ -334,7 +334,7 @@ export async function updateProperty(viewer: Viewer, id: number, input: Property
       v.rating ?? null,
       cleanText(v.agentName, 60),
       v.agentPhone ? normalizeAgentContact(v.agentPhone) : null,
-      v.listingUrl ? safeListingUrl(v.listingUrl) : null,
+      v.listingUrl ? extractListingUrl(v.listingUrl) : null,
       cleanText(v.address, 200),
       cleanText(v.description, 4000),
       cleanText(v.notes, 2000),

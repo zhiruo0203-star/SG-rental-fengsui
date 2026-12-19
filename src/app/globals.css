@@ -147,6 +147,7 @@ img { max-width: 100%; display: block; }
 
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 label.field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
+label.field .btn { align-self: flex-start; width: fit-content; }
 label.field input, label.field select, label.field textarea, .toolbar input, .toolbar select {
   border: 1px solid var(--line);
   background: #fff;
