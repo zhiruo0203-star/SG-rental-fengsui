@@ -153,7 +153,7 @@ export default function PropertyDetailPage() {
             <span>{property.leaseTerm || "租期未填"}</span>
             <span>入住 {property.moveInDate || "未填"}</span>
             <span>{property.rating ? `${property.rating} 星` : "尚未评分"}</span>
-            <span>          {property.fengShuiScore != null ? `风水 ${property.fengShuiScore}` : "未做风水"}</span>
+            <span>{property.fengShuiScore != null ? `风水 ${property.fengShuiScore}` : "未做风水"}</span>
           </div>
           <NoteTags pros={property.pros} cons={property.cons} />
           {property.floorplanImageUrl || property.floorplanPhotoId ? (

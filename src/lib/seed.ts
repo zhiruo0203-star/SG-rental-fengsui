@@ -3,7 +3,14 @@ import type { Viewer } from "./auth";
 import { createProperty, listProperties } from "./properties";
 import type { PropertyInput } from "./types";
 
-const SEED_VERSION = 4;
+const SEED_VERSION = 5;
+
+const FLOORPLAN_BY_LISTING: Record<string, string> = {
+  "https://www.propertyguru.com.sg/l/500335472": "/floorplans/500335472.jpg",
+  "https://www.propertyguru.com.sg/l/500275125": "/floorplans/500275125.jpg",
+  "https://www.propertyguru.com.sg/l/21121140": "/floorplans/21121140.jpg",
+  "https://www.propertyguru.com.sg/l/24417920": "/floorplans/24417920.jpg",
+};
 
 const COVER_BY_LISTING: Record<string, string> = {
   "https://www.propertyguru.com.sg/l/500335472": "/covers/500335472.jpg",
@@ -32,6 +39,7 @@ const REAL_LISTINGS: PropertyInput[] = [
     agentPhone: "+65 9838 8631",
     listingUrl: "https://www.propertyguru.com.sg/l/500335472",
     coverImageUrl: "/covers/500335472.jpg",
+    floorplanImageUrl: "/floorplans/500335472.jpg",
     address: "2 Leonie Hill Road (S) 239192",
     description: "D09 Condo，4房4卫，2,272 sqft。已告知有 1 只金毛 + 1 只布偶猫，目前无异议。已有中介转发的高清文件待看。",
     notes: "看房已确认。Cassie 在海外，看房后跟进。",
@@ -117,6 +125,7 @@ const REAL_LISTINGS: PropertyInput[] = [
     district: "D01",
     nearestMrt: "Marina Bay",
     monthlyRent: 14800,
+    sizeSqft: 2185,
     bedrooms: 4,
     furnishing: "全配",
     status: "待确认",
@@ -124,6 +133,7 @@ const REAL_LISTINGS: PropertyInput[] = [
     agentPhone: "+65 9223 9930",
     listingUrl: "https://www.propertyguru.com.sg/l/500275125",
     coverImageUrl: "/covers/500275125.jpg",
+    floorplanImageUrl: "/floorplans/500275125.jpg",
     address: "Marina Bay",
     description: "52楼高层全海湾景，全配，可即刻入住。房东希望接近 S$14,800，超出 S$12,000 预算；看完房可谈。",
     notes: "中介正在安排看房。",
@@ -208,6 +218,7 @@ const REAL_LISTINGS: PropertyInput[] = [
     agentPhone: "+65 9831 3355",
     listingUrl: "https://www.propertyguru.com.sg/l/21121140",
     coverImageUrl: "/covers/21121140.jpg",
+    floorplanImageUrl: "/floorplans/21121140.jpg",
     address: "District 10",
     description: "4 间套房 + 佣人房，3,305 sqft。",
     notes: "中介明确回复 \"sorry no pets\"，因家里有金毛和布偶猫已淘汰。",
@@ -236,6 +247,7 @@ const REAL_LISTINGS: PropertyInput[] = [
     agentPhone: "+65 9692 7132",
     listingUrl: "https://www.propertyguru.com.sg/l/24417920",
     coverImageUrl: "/covers/24417920.jpg",
+    floorplanImageUrl: "/floorplans/24417920.jpg",
     address: "Leonie Hill",
     description: "Condo Penthouse，4房 + 佣人房。可养宠、无中介费。单层户型全部已租完，仅剩 4,843 sqft 顶层复式。",
     notes: "S$17,500 + GST，2027年2月5日起。超出预算已淘汰。",
@@ -283,6 +295,26 @@ async function fillCoverImages(viewer: Viewer) {
       [coverImageUrl, viewer.sub, viewer.stage, listingUrl],
     );
   }
+}
+
+async function fillFloorplanImages(viewer: Viewer) {
+  for (const [listingUrl, floorplanImageUrl] of Object.entries(FLOORPLAN_BY_LISTING)) {
+    await sql(
+      `update properties
+       set floorplan_image_url = $1
+       where owner_sub = $2 and stage = $3 and listing_url = $4
+         and (floorplan_image_url is null or floorplan_image_url = '')`,
+      [floorplanImageUrl, viewer.sub, viewer.stage, listingUrl],
+    );
+  }
+  await sql(
+    `update properties
+     set size_sqft = 2185
+     where owner_sub = $1 and stage = $2
+       and listing_url = $3
+       and size_sqft is null`,
+    [viewer.sub, viewer.stage, "https://www.propertyguru.com.sg/l/500275125"],
+  );
 }
 
 async function backfillSeededListings(viewer: Viewer) {
@@ -338,10 +370,12 @@ export async function ensureSamples(viewer: Viewer) {
   if ((pref?.seed_version ?? 0) < SEED_VERSION) {
     await seedRealListings(viewer);
     await fillCoverImages(viewer);
+    await fillFloorplanImages(viewer);
     await backfillSeededListings(viewer);
     await markSeeded(viewer);
   } else {
     await fillCoverImages(viewer);
+    await fillFloorplanImages(viewer);
   }
   return listProperties(viewer);
 }
