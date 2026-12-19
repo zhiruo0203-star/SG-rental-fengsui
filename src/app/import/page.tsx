@@ -26,6 +26,7 @@ function toInput(extracted: Partial<ExtractedListing> & { title?: string | null;
     agentName: extracted.agentName,
     agentPhone: extracted.agentPhone,
     listingUrl: extracted.listingUrl,
+    coverImageUrl: extracted.coverImage ?? null,
     description: extracted.description,
     viewingNotes: extracted.viewingNotes,
     status: "待看",

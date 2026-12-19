@@ -40,6 +40,7 @@ export type Property = {
   agentName: string | null;
   agentPhone: string | null;
   listingUrl: string | null;
+  coverImageUrl: string | null;
   address: string | null;
   description: string | null;
   notes: string | null;
@@ -74,6 +75,7 @@ export type PropertyInput = {
   agentName?: string | null;
   agentPhone?: string | null;
   listingUrl?: string | null;
+  coverImageUrl?: string | null;
   address?: string | null;
   description?: string | null;
   notes?: string | null;

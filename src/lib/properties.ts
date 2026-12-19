@@ -15,6 +15,8 @@ import {
 } from "./types";
 import { normalizeAgentContact, normalizeSgPhone } from "./phone";
 import { extractListingUrl } from "./extract";
+import { safeCoverImageUrl } from "./covers";
+import { sniffImage } from "./images";
 
 type PropertyRow = {
   id: string | number;
@@ -37,6 +39,7 @@ type PropertyRow = {
   agent_name: string | null;
   agent_phone: string | null;
   listing_url: string | null;
+  cover_image_url: string | null;
   address: string | null;
   description: string | null;
   notes: string | null;
@@ -111,6 +114,7 @@ function mapProperty(row: PropertyRow, photos: PhotoMeta[]): Property {
     agentName: row.agent_name,
     agentPhone: row.agent_phone,
     listingUrl: row.listing_url,
+    coverImageUrl: row.cover_image_url,
     address: row.address,
     description: row.description,
     notes: row.notes,
@@ -216,6 +220,7 @@ export function validatePropertyInput(input: PropertyInput, partial = false): { 
       name: name ?? input.name,
       agentPhone: input.agentPhone ? normalizeAgentContact(input.agentPhone) : null,
       listingUrl: input.listingUrl ? extractListingUrl(input.listingUrl) : null,
+      coverImageUrl: input.coverImageUrl ? safeCoverImageUrl(input.coverImageUrl) : null,
     },
   };
 }
@@ -236,9 +241,9 @@ export async function createProperty(viewer: Viewer, input: PropertyInput, isSam
     `insert into properties (
       owner_sub, stage, is_sample, name, unit_number, property_type, district, nearest_mrt, walk_minutes,
       monthly_rent, size_sqft, bedrooms, bathrooms, lease_term, move_in_date, furnishing, status,
-      rating, agent_name, agent_phone, listing_url, address, description, notes, pros, cons, viewing_notes
+      rating, agent_name, agent_phone, listing_url, cover_image_url, address, description, notes, pros, cons, viewing_notes
     ) values (
-      $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25::jsonb,$26::jsonb,$27
+      $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26::jsonb,$27::jsonb,$28
     ) returning *`,
     [
       viewer.sub,
@@ -262,6 +267,7 @@ export async function createProperty(viewer: Viewer, input: PropertyInput, isSam
       cleanText(v.agentName, 60),
       v.agentPhone || null,
       v.listingUrl || null,
+      v.coverImageUrl || null,
       cleanText(v.address, 200),
       cleanText(v.description, 4000),
       cleanText(v.notes, 2000),
@@ -295,6 +301,7 @@ export async function updateProperty(viewer: Viewer, id: number, input: Property
     agentName: input.agentName === undefined ? existing.agentName : input.agentName,
     agentPhone: input.agentPhone === undefined ? existing.agentPhone : input.agentPhone,
     listingUrl: input.listingUrl === undefined ? existing.listingUrl : input.listingUrl,
+    coverImageUrl: input.coverImageUrl === undefined ? existing.coverImageUrl : input.coverImageUrl,
     address: input.address === undefined ? existing.address : input.address,
     description: input.description === undefined ? existing.description : input.description,
     notes: input.notes === undefined ? existing.notes : input.notes,
@@ -310,7 +317,7 @@ export async function updateProperty(viewer: Viewer, id: number, input: Property
       name=$4, unit_number=$5, property_type=$6, district=$7, nearest_mrt=$8, walk_minutes=$9,
       monthly_rent=$10, size_sqft=$11, bedrooms=$12, bathrooms=$13, lease_term=$14, move_in_date=$15,
       furnishing=$16, status=$17, rating=$18, agent_name=$19, agent_phone=$20, listing_url=$21,
-      address=$22, description=$23, notes=$24, pros=$25::jsonb, cons=$26::jsonb, viewing_notes=$27,
+      cover_image_url=$22, address=$23, description=$24, notes=$25, pros=$26::jsonb, cons=$27::jsonb, viewing_notes=$28,
       updated_at=now()
      where id=$1 and owner_sub=$2 and stage=$3`,
     [
@@ -335,6 +342,7 @@ export async function updateProperty(viewer: Viewer, id: number, input: Property
       cleanText(v.agentName, 60),
       v.agentPhone ? normalizeAgentContact(v.agentPhone) : null,
       v.listingUrl ? extractListingUrl(v.listingUrl) : null,
+      v.coverImageUrl ? safeCoverImageUrl(v.coverImageUrl) : null,
       cleanText(v.address, 200),
       cleanText(v.description, 4000),
       cleanText(v.notes, 2000),
@@ -365,10 +373,10 @@ export async function insertPhoto(
   const property = await getProperty(viewer, propertyId);
   if (!property) return null;
   if (property.photos.length >= 16) throw new Error("每套房源最多保存 16 张图片。");
-  if (kind === "floorplan") {
+  if (kind === "floorplan" || kind === "cover") {
     await sql(
-      `update photos set kind='photo' where property_id=$1 and owner_sub=$2 and stage=$3 and kind='floorplan'`,
-      [propertyId, viewer.sub, viewer.stage],
+      `update photos set kind='photo' where property_id=$1 and owner_sub=$2 and stage=$3 and kind=$4`,
+      [propertyId, viewer.sub, viewer.stage, kind],
     );
   }
   const rows = await sql<{ id: string | number; kind: PhotoMeta["kind"]; mime: string; filename: string }>(
@@ -392,6 +400,34 @@ export async function getPhotoBytes(viewer: Viewer, photoId: number) {
     [photoId, viewer.sub, viewer.stage],
   );
   return rows[0] ?? null;
+}
+
+export async function attachRemoteCover(viewer: Viewer, propertyId: number, rawUrl: string | null | undefined) {
+  const url = safeCoverImageUrl(rawUrl);
+  if (!url || url.startsWith("/")) return;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const response = await fetch(url, {
+      method: "GET",
+      redirect: "manual",
+      signal: controller.signal,
+      headers: {
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+        referer: "https://www.propertyguru.com.sg/",
+        accept: "image/jpeg,image/png,image/webp",
+      },
+    });
+    if (!response.ok) return;
+    const bytes = Buffer.from(await response.arrayBuffer());
+    const sniffed = sniffImage(bytes);
+    if (!sniffed) return;
+    await insertPhoto(viewer, propertyId, "cover", sniffed.mime, `cover.${sniffed.ext}`, bytes);
+  } catch {
+    // Keep the cover URL even if the remote image cannot be copied.
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function deletePhoto(viewer: Viewer, photoId: number): Promise<boolean> {

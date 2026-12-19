@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { CoverImage } from "@/components/CoverImage";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
-import { api, money, photoUrl, unitPrice } from "@/lib/client";
+import { api, money, unitPrice } from "@/lib/client";
 import { DISTRICTS, PROPERTY_TYPES, STATUSES, type Property } from "@/lib/types";
 
 export default function HomePage() {
@@ -88,11 +89,7 @@ export default function HomePage() {
         {visible.map((item) => {
           return (
             <article className="card" key={item.id}>
-              {item.coverPhotoId ? (
-                <img className="cover" src={photoUrl(item.coverPhotoId)} alt={item.name} />
-              ) : (
-                <div className="cover" />
-              )}
+              <CoverImage property={item} className="cover" />
               <div className="card-body">
                 <div className="row">
                   <h2>{item.name}</h2>

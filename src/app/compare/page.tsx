@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { CoverImage } from "@/components/CoverImage";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { api, money } from "@/lib/client";
 import type { Property } from "@/lib/types";
@@ -76,6 +77,7 @@ export default function ComparePage() {
                 {rows.map((item) => (
                   <th key={item.id}>
                     <Link href={`/properties/${item.id}`}>{item.name}</Link>
+                    <CoverImage property={item} className="compare-thumb" />
                     {item.unitNumber ? <div className="unit-no">{item.unitNumber}</div> : null}
                     {item.isSample ? <div className="pill sample">示例房源</div> : null}
                   </th>

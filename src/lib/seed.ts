@@ -3,7 +3,17 @@ import type { Viewer } from "./auth";
 import { createProperty, listProperties } from "./properties";
 import type { PropertyInput } from "./types";
 
-const SEED_VERSION = 2;
+const SEED_VERSION = 3;
+
+const COVER_BY_LISTING: Record<string, string> = {
+  "https://www.propertyguru.com.sg/l/500335472": "/covers/500335472.jpg",
+  "https://www.propertyguru.com.sg/l/500248996": "/covers/500248996.jpg",
+  "https://www.propertyguru.com.sg/l/500348276": "/covers/500348276.jpg",
+  "https://www.propertyguru.com.sg/l/500275125": "/covers/500275125.jpg",
+  "https://www.propertyguru.com.sg/l/24003284": "/covers/24003284.jpg",
+  "https://www.propertyguru.com.sg/l/21121140": "/covers/21121140.jpg",
+  "https://www.propertyguru.com.sg/l/24417920": "/covers/24417920.jpg",
+};
 
 const REAL_LISTINGS: PropertyInput[] = [
   {
@@ -21,6 +31,7 @@ const REAL_LISTINGS: PropertyInput[] = [
     agentName: "Cassie Ang (ERA)",
     agentPhone: "+65 9838 8631",
     listingUrl: "https://www.propertyguru.com.sg/l/500335472",
+    coverImageUrl: "/covers/500335472.jpg",
     address: "2 Leonie Hill Road (S) 239192",
     description: "D09 Condo，4房4卫，2,272 sqft。已告知有 1 只金毛 + 1 只布偶猫，目前无异议。已有中介转发的高清文件待看。",
     notes: "看房已确认。Cassie 在海外，看房后跟进。",
@@ -40,6 +51,7 @@ const REAL_LISTINGS: PropertyInput[] = [
     agentName: "Martin Ng",
     agentPhone: "+65 9438 8898",
     listingUrl: "https://www.propertyguru.com.sg/l/500248996",
+    coverImageUrl: "/covers/500248996.jpg",
     address: "Keppel Bay",
     description: "Condo Penthouse，私人电梯 + 屋顶露台顶层复式。房源正文原标价 S$17,000，当前谈价/挂牌 S$13,900/月。",
     notes: "私人电梯 + 屋顶露台。",
@@ -60,6 +72,7 @@ const REAL_LISTINGS: PropertyInput[] = [
     agentName: "Richard Lin (林志康)",
     agentPhone: "+65 9229 2228",
     listingUrl: "https://www.propertyguru.com.sg/l/500348276",
+    coverImageUrl: "/covers/500348276.jpg",
     address: "District 09",
     description: "永久地契 Freehold Condo。每间卧室带独立卫浴。挂牌 S$11,000/月（正文写 S$11,200 可议），在 S$12,000 预算内。",
     notes: "中介回复时误写成 Sat 430pm?，看房时间待二次确认。",
@@ -79,6 +92,7 @@ const REAL_LISTINGS: PropertyInput[] = [
     agentName: "Vevien Ong (PropNex)",
     agentPhone: "+65 9223 9930",
     listingUrl: "https://www.propertyguru.com.sg/l/500275125",
+    coverImageUrl: "/covers/500275125.jpg",
     address: "Marina Bay",
     description: "52楼高层全海湾景，全配，可即刻入住。房东希望接近 S$14,800，超出 S$12,000 预算；看完房可谈。",
     notes: "中介正在安排看房。",
@@ -115,6 +129,7 @@ const REAL_LISTINGS: PropertyInput[] = [
     agentName: "Charmayne Yap",
     agentPhone: "+65 8800 3368",
     listingUrl: "https://www.propertyguru.com.sg/l/24003284",
+    coverImageUrl: "/covers/24003284.jpg",
     address: "District 10",
     description: "挑高拱形天花板带天窗 + 佣人房。最低租期 2 年，符合 S$12,000 预算。",
     notes: "已发咨询，暂未回复。",
@@ -133,6 +148,7 @@ const REAL_LISTINGS: PropertyInput[] = [
     agentName: "Celia Chong (张瑂籣)",
     agentPhone: "+65 9831 3355",
     listingUrl: "https://www.propertyguru.com.sg/l/21121140",
+    coverImageUrl: "/covers/21121140.jpg",
     address: "District 10",
     description: "4 间套房 + 佣人房，3,305 sqft。",
     notes: "中介明确回复 \"sorry no pets\"，因家里有金毛和布偶猫已淘汰。",
@@ -152,6 +168,7 @@ const REAL_LISTINGS: PropertyInput[] = [
     agentName: "Belverie Tang (邓瑞霞)",
     agentPhone: "+65 9692 7132",
     listingUrl: "https://www.propertyguru.com.sg/l/24417920",
+    coverImageUrl: "/covers/24417920.jpg",
     address: "Leonie Hill",
     description: "Condo Penthouse，4房 + 佣人房。可养宠、无中介费。单层户型全部已租完，仅剩 4,843 sqft 顶层复式。",
     notes: "S$17,500 + GST，2027年2月5日起。超出预算已淘汰。",
@@ -181,6 +198,18 @@ function listingKey(item: { name: string; listingUrl?: string | null; agentPhone
   return `${item.listingUrl || ""}|${item.name}|${item.agentPhone || ""}`;
 }
 
+async function fillCoverImages(viewer: Viewer) {
+  for (const [listingUrl, coverImageUrl] of Object.entries(COVER_BY_LISTING)) {
+    await sql(
+      `update properties
+       set cover_image_url = $1
+       where owner_sub = $2 and stage = $3 and listing_url = $4
+         and (cover_image_url is null or cover_image_url = '')`,
+      [coverImageUrl, viewer.sub, viewer.stage, listingUrl],
+    );
+  }
+}
+
 async function seedRealListings(viewer: Viewer) {
   const existing = await listProperties(viewer);
   const seen = new Set(existing.map((item) => listingKey(item)));
@@ -202,7 +231,10 @@ export async function ensureSamples(viewer: Viewer) {
   const pref = await prefs(viewer);
   if ((pref?.seed_version ?? 0) < SEED_VERSION) {
     await seedRealListings(viewer);
+    await fillCoverImages(viewer);
     await markSeeded(viewer);
+  } else {
+    await fillCoverImages(viewer);
   }
   return listProperties(viewer);
 }

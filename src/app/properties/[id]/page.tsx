@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { CoverImage } from "@/components/CoverImage";
 import { FengShuiStudio } from "@/components/FengShuiStudio";
 import { PropertyForm } from "@/components/PropertyForm";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
@@ -95,6 +96,8 @@ export default function PropertyDetailPage() {
 
   return (
     <main className="page">
+      <CoverImage property={property} className="detail-cover" />
+
       <div className="hero">
         <div>
           <h1>{property.name}</h1>
@@ -167,6 +170,23 @@ export default function PropertyDetailPage() {
             </div>
           ))}
         </div>
+        <label className="btn" style={{ display: "inline-block", marginTop: 10, marginRight: 8 }}>
+          上传封面
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            hidden
+            onChange={async (event) => {
+              const file = event.target.files?.[0];
+              if (!file) return;
+              const form = new FormData();
+              form.set("file", file);
+              form.set("kind", "cover");
+              await api(`/api/properties/${property.id}/photos`, { method: "POST", body: form });
+              await load();
+            }}
+          />
+        </label>
         <label className="btn" style={{ display: "inline-block", marginTop: 10 }}>
           上传照片
           <input

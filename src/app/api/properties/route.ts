@@ -1,5 +1,5 @@
 import { json, rejectCrossSite, requireViewer } from "@/lib/auth";
-import { countProperties, createProperty } from "@/lib/properties";
+import { attachRemoteCover, countProperties, createProperty, getProperty } from "@/lib/properties";
 import { ensureSamples } from "@/lib/seed";
 import type { PropertyInput } from "@/lib/types";
 
@@ -24,7 +24,8 @@ export async function POST(request: Request) {
   if (!body) return json({ error: "提交内容无效。" }, 400);
   try {
     const property = await createProperty(viewer, body, false);
-    return json({ property }, 201);
+    await attachRemoteCover(viewer, property.id, property.coverImageUrl);
+    return json({ property: (await getProperty(viewer, property.id)) ?? property }, 201);
   } catch (error) {
     return json({ error: error instanceof Error ? error.message : "保存失败。" }, 400);
   }

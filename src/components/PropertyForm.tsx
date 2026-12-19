@@ -25,6 +25,7 @@ const empty: PropertyInput = {
   agentName: "",
   agentPhone: "",
   listingUrl: "",
+  coverImageUrl: "",
   address: "",
   description: "",
   notes: "",
@@ -72,6 +73,7 @@ export function PropertyForm({
             unitNumber: form.unitNumber || null,
             moveInDate: form.moveInDate || null,
             listingUrl: form.listingUrl || null,
+            coverImageUrl: form.coverImageUrl || null,
           });
         } catch (err) {
           setError(err instanceof Error ? err.message : "保存失败");
@@ -192,6 +194,14 @@ export function PropertyForm({
           <PasteButton
             onPasteText={(text) => set("listingUrl", extractListingUrl(text) ?? text.trim())}
             onError={setError}
+          />
+        </label>
+        <label className="field span-2">封面图链接
+          <input
+            type="text"
+            value={form.coverImageUrl || ""}
+            onChange={(e) => set("coverImageUrl", e.target.value)}
+            placeholder="/covers/500335472.jpg 或 https://sg1-cdn.pgimgs.com/..."
           />
         </label>
         <label className="field span-2">房源介绍

@@ -16,6 +16,7 @@ export type ExtractedListing = {
   agentName: string | null;
   agentPhone: string | null;
   listingUrl: string | null;
+  coverImage: string | null;
   viewingNotes: string | null;
   description: string | null;
   links: string[];
@@ -174,6 +175,7 @@ export function extractFromText(text: string): ExtractedListing {
     agentName,
     agentPhone,
     listingUrl,
+    coverImage: null,
     viewingNotes: viewingLine ?? null,
     description: text.trim().slice(0, 4000) || null,
     links,

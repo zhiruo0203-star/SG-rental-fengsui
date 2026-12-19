@@ -1,5 +1,5 @@
 import { json, rejectCrossSite, requireViewer } from "@/lib/auth";
-import { deleteProperty, getProperty, updateProperty } from "@/lib/properties";
+import { attachRemoteCover, deleteProperty, getProperty, updateProperty } from "@/lib/properties";
 import type { PropertyInput } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -31,7 +31,8 @@ export async function PATCH(request: Request, ctx: { params: Promise<{ id: strin
   try {
     const property = await updateProperty(viewer, id, body);
     if (!property) return json({ error: "房源不存在。" }, 404);
-    return json({ property });
+    if (body.coverImageUrl) await attachRemoteCover(viewer, property.id, property.coverImageUrl);
+    return json({ property: (await getProperty(viewer, property.id)) ?? property });
   } catch (error) {
     return json({ error: error instanceof Error ? error.message : "保存失败。" }, 400);
   }
