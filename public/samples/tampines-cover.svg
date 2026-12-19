@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640" viewBox="0 0 960 640">
+  <rect width="960" height="640" fill="#e7efe8"/>
+  <rect x="140" y="120" width="680" height="400" fill="#f8f4ec" stroke="#cfc3b2"/>
+  <rect x="190" y="170" width="180" height="140" fill="#d9cbb8"/>
+  <rect x="400" y="170" width="180" height="140" fill="#c9d7cc"/>
+  <rect x="610" y="170" width="150" height="140" fill="#d9cbb8"/>
+  <rect x="190" y="340" width="570" height="120" fill="#efe6d8"/>
+  <text x="480" y="590" text-anchor="middle" font-family="WenQuanYi Micro Hei, sans-serif" font-size="28" fill="#3d3832">示例 · 淡滨尼组屋</text>
+</svg>

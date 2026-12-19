@@ -1,0 +1,238 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { PropertyForm } from "@/components/PropertyForm";
+import { api } from "@/lib/client";
+import type { ExtractedListing } from "@/lib/extract";
+import type { Property, PropertyInput } from "@/lib/types";
+
+type ImportImage = { filename: string; mime: string; dataUrl: string };
+
+function toInput(extracted: Partial<ExtractedListing> & { title?: string | null; coverImage?: string | null }, fallbackName = ""): PropertyInput {
+  return {
+    name: extracted.title || extracted.name || fallbackName || "未命名房源",
+    propertyType: extracted.propertyType || "Condo",
+    district: extracted.district,
+    nearestMrt: extracted.nearestMrt,
+    walkMinutes: extracted.walkMinutes,
+    monthlyRent: extracted.monthlyRent,
+    sizeSqft: extracted.sizeSqft,
+    bedrooms: extracted.bedrooms,
+    bathrooms: extracted.bathrooms,
+    furnishing: extracted.furnishing,
+    agentPhone: extracted.agentPhone,
+    listingUrl: extracted.listingUrl,
+    description: extracted.description,
+    viewingNotes: extracted.viewingNotes,
+    status: "待看",
+  };
+}
+
+async function dataUrlToFile(image: ImportImage): Promise<File> {
+  const blob = await fetch(image.dataUrl).then((res) => res.blob());
+  return new File([blob], image.filename, { type: image.mime });
+}
+
+export default function ImportPage() {
+  const router = useRouter();
+  const [tab, setTab] = useState<"link" | "whatsapp">("link");
+  const [url, setUrl] = useState("");
+  const [paste, setPaste] = useState("");
+  const [hint, setHint] = useState("");
+  const [draft, setDraft] = useState<PropertyInput | null>(null);
+  const [images, setImages] = useState<ImportImage[]>([]);
+  const [properties, setProperties] = useState<Property[]>([]);
+  const [attachId, setAttachId] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api<{ properties: Property[] }>("/api/properties")
+      .then((data) => setProperties(data.properties))
+      .catch(() => undefined);
+  }, []);
+
+  async function uploadImages(propertyId: number) {
+    for (const [index, image] of images.entries()) {
+      const form = new FormData();
+      form.set("file", await dataUrlToFile(image));
+      form.set("kind", index === 0 && /floor|plan|户型/i.test(image.filename) ? "floorplan" : "photo");
+      await api(`/api/properties/${propertyId}/photos`, { method: "POST", body: form });
+    }
+  }
+
+  return (
+    <main className="page">
+      <div className="hero">
+        <div>
+          <h1>导入房源</h1>
+          <p>可以贴 PropertyGuru 等链接，也可以贴中介的 WhatsApp 消息。读不到时直接改字段保存。</p>
+        </div>
+      </div>
+      <div className="toolbar">
+        <button className={`chip ${tab === "link" ? "active" : ""}`} onClick={() => setTab("link")}>房源链接导入</button>
+        <button className={`chip ${tab === "whatsapp" ? "active" : ""}`} onClick={() => setTab("whatsapp")}>WhatsApp 房源导入</button>
+      </div>
+
+      {tab === "link" ? (
+        <section className="panel" style={{ padding: 16, marginBottom: 16 }}>
+          <label className="field">PropertyGuru / 99.co / EdgeProp / SRX 链接
+            <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.propertyguru.com.sg/..." />
+          </label>
+          <div className="actions">
+            <button
+              className="btn primary"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                setHint("");
+                try {
+                  const data = await api<{
+                    ok: boolean;
+                    hint?: string;
+                    listing?: ExtractedListing & { title?: string | null; sourceUrl?: string };
+                    extracted?: ExtractedListing;
+                  }>("/api/import/listing", { method: "POST", body: JSON.stringify({ url }) });
+                  if (!data.ok) {
+                    setHint(data.hint || "自动读取没有成功，请粘贴文字或手工填写。");
+                    setDraft(toInput({ ...(data.extracted || {}), listingUrl: url }, ""));
+                  } else if (data.listing) {
+                    setDraft(toInput({ ...data.listing, listingUrl: data.listing.sourceUrl || url, name: data.listing.title }));
+                    setHint("已尽量读取标题、租金和介绍，请核对后再保存。");
+                  }
+                } catch (err) {
+                  setHint(err instanceof Error ? err.message : "读取失败，请改用粘贴文字。");
+                  setDraft(toInput({ listingUrl: url }));
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              尝试读取链接
+            </button>
+          </div>
+          <label className="field" style={{ marginTop: 12 }}>如果网站拦截，把页面文字贴在这里
+            <textarea value={paste} onChange={(e) => setPaste(e.target.value)} placeholder="标题、S$ 租金、面积、地铁、介绍…" />
+          </label>
+          <button
+            className="btn"
+            onClick={async () => {
+              const data = await api<{ extracted: ExtractedListing }>("/api/import/listing", {
+                method: "POST",
+                body: JSON.stringify({ text: paste }),
+              });
+              setDraft(toInput({ ...data.extracted, listingUrl: url || data.extracted.listingUrl }));
+              setHint("已从粘贴文字里提取字段，请核对。");
+            }}
+          >
+            从文字提取
+          </button>
+        </section>
+      ) : (
+        <section className="panel" style={{ padding: 16, marginBottom: 16 }}>
+          <label className="field">粘贴 WhatsApp 消息
+            <textarea value={paste} onChange={(e) => setPaste(e.target.value)} placeholder="中介发来的租金、地址、看房时间和电话…" />
+          </label>
+          <label className="field">或上传导出的 .txt / .zip
+            <input
+              type="file"
+              accept=".txt,.zip,text/plain,application/zip"
+              onChange={async (event) => {
+                const file = event.target.files?.[0];
+                if (!file) return;
+                const form = new FormData();
+                form.set("file", file);
+                form.set("text", paste);
+                setBusy(true);
+                try {
+                  const data = await api<{ extracted: ExtractedListing; text: string; images: ImportImage[] }>("/api/import/whatsapp", {
+                    method: "POST",
+                    body: form,
+                  });
+                  setPaste(data.text || paste);
+                  setImages(data.images || []);
+                  setDraft(toInput(data.extracted));
+                  setHint("已从聊天记录提取字段和图片。");
+                } catch (err) {
+                  setHint(err instanceof Error ? err.message : "无法读取文件");
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            />
+          </label>
+          <button
+            className="btn primary"
+            onClick={async () => {
+              const data = await api<{ extracted: ExtractedListing; images: ImportImage[] }>("/api/import/whatsapp", {
+                method: "POST",
+                body: JSON.stringify({ text: paste }),
+              });
+              setImages(data.images || []);
+              setDraft(toInput(data.extracted));
+              setHint("已提取链接、租金、面积、地铁和电话。");
+            }}
+          >
+            提取消息
+          </button>
+        </section>
+      )}
+
+      {hint ? <p className="notice">{hint}</p> : null}
+      {images.length > 0 ? (
+        <div className="tags" style={{ marginBottom: 12 }}>
+          {images.map((image) => (
+            <img key={image.filename} src={image.dataUrl} alt={image.filename} style={{ width: 92, height: 72, objectFit: "cover", borderRadius: 10 }} />
+          ))}
+        </div>
+      ) : null}
+
+      {draft ? (
+        <>
+          <PropertyForm
+            key={JSON.stringify(draft)}
+            initial={draft}
+            submitLabel="保存为新房源"
+            onSubmit={async (value) => {
+              const data = await api<{ property: Property }>("/api/properties", {
+                method: "POST",
+                body: JSON.stringify(value),
+              });
+              await uploadImages(data.property.id);
+              router.push(`/properties/${data.property.id}`);
+            }}
+          />
+          <div className="panel" style={{ padding: 16, marginTop: 12 }}>
+            <label className="field">或附加到已有房源
+              <select value={attachId} onChange={(e) => setAttachId(e.target.value)}>
+                <option value="">选择房源</option>
+                {properties.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </label>
+            <button
+              className="btn"
+              disabled={!attachId}
+              onClick={async () => {
+                const id = Number(attachId);
+                await api(`/api/properties/${id}`, {
+                  method: "PATCH",
+                  body: JSON.stringify({
+                    viewingNotes: draft.viewingNotes,
+                    description: draft.description,
+                    agentPhone: draft.agentPhone,
+                    listingUrl: draft.listingUrl,
+                    notes: draft.description,
+                  }),
+                });
+                await uploadImages(id);
+                router.push(`/properties/${id}`);
+              }}
+            >
+              附加到这套房
+            </button>
+          </div>
+        </>
+      ) : null}
+    </main>
+  );
+}

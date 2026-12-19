@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640" viewBox="0 0 960 640">
+  <rect width="960" height="640" fill="#f3e6d4"/>
+  <rect x="200" y="90" width="560" height="450" fill="#fffaf3" stroke="#d7c4ae"/>
+  <rect x="250" y="140" width="220" height="280" fill="#e4c7a4"/>
+  <rect x="500" y="140" width="200" height="180" fill="#d7e0d4"/>
+  <rect x="500" y="340" width="200" height="80" fill="#efe4d6"/>
+  <text x="480" y="600" text-anchor="middle" font-family="WenQuanYi Micro Hei, sans-serif" font-size="28" fill="#3d3832">示例 · 荷兰村公寓</text>
+</svg>
