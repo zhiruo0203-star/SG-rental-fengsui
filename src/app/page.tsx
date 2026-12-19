@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { api, money, photoUrl, unitPrice } from "@/lib/client";
-import { whatsappLink } from "@/lib/phone";
 import { DISTRICTS, PROPERTY_TYPES, STATUSES, type Property } from "@/lib/types";
 
 export default function HomePage() {
@@ -36,7 +36,7 @@ export default function HomePage() {
       if (status !== "全部" && item.status !== status) return false;
       if (district !== "全部" && item.district !== district) return false;
       if (type !== "全部" && item.propertyType !== type) return false;
-      if (query && !`${item.name} ${item.nearestMrt} ${item.address}`.toLowerCase().includes(query.toLowerCase())) return false;
+      if (query && !`${item.name} ${item.unitNumber} ${item.nearestMrt} ${item.address}`.toLowerCase().includes(query.toLowerCase())) return false;
       return true;
     });
     return filtered.sort((a, b) => {
@@ -96,7 +96,7 @@ export default function HomePage() {
       )}
 
       <div className="toolbar">
-        <input placeholder="搜索楼盘或地铁" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input placeholder="搜索楼盘、门牌或地铁" value={query} onChange={(e) => setQuery(e.target.value)} />
         <select value={status} onChange={(e) => setStatus(e.target.value)}>
           <option>全部</option>
           {STATUSES.map((item) => <option key={item}>{item}</option>)}
@@ -122,7 +122,6 @@ export default function HomePage() {
 
       <div className="grid">
         {visible.map((item) => {
-          const wa = whatsappLink(item.agentPhone);
           return (
             <article className="card" key={item.id}>
               {item.coverPhotoId ? (
@@ -135,6 +134,7 @@ export default function HomePage() {
                   <h2>{item.name}</h2>
                   {item.isSample ? <span className="pill sample">示例房源</span> : null}
                 </div>
+                {item.unitNumber ? <div className="unit-no">{item.unitNumber}</div> : <div className="meta">门牌未填</div>}
                 <div className="meta">
                   <span className="pill">{item.status}</span>
                   <span>{item.propertyType}</span>
@@ -158,7 +158,7 @@ export default function HomePage() {
                 <div className="actions">
                   <Link className="btn primary" href={`/properties/${item.id}`}>打开</Link>
                   <Link className="btn" href={`/properties/${item.id}#fengshui`}>风水</Link>
-                  {wa ? <a className="btn amber" href={wa} target="_blank" rel="noreferrer">WhatsApp 联系中介</a> : null}
+                  <WhatsAppButton phone={item.agentPhone} name={item.name} unitNumber={item.unitNumber} />
                 </div>
               </div>
             </article>

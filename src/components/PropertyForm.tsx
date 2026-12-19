@@ -1,10 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { whatsappLink } from "@/lib/phone";
 import { DISTRICTS, FURNISHINGS, LEASE_TERMS, PROPERTY_TYPES, STATUSES, type Property, type PropertyInput } from "@/lib/types";
 
 const empty: PropertyInput = {
   name: "",
+  unitNumber: "",
   propertyType: "Condo",
   district: "",
   nearestMrt: "",
@@ -65,6 +67,7 @@ export function PropertyForm({
           await onSubmit({
             ...form,
             district: form.district || null,
+            unitNumber: form.unitNumber || null,
             moveInDate: form.moveInDate || null,
             listingUrl: form.listingUrl || null,
           });
@@ -78,6 +81,13 @@ export function PropertyForm({
       <div className="form-grid">
         <label className="field span-2">楼盘 / 房屋名称
           <input value={form.name} onChange={(e) => set("name", e.target.value)} required placeholder="例如 The Sail @ Marina Bay" />
+        </label>
+        <label className="field span-2">栋号 / 楼层 / 门牌号
+          <input
+            value={form.unitNumber || ""}
+            onChange={(e) => set("unitNumber", e.target.value)}
+            placeholder="例如 Blk 12 #08-05 或 #15-03"
+          />
         </label>
         <label className="field">类型
           <select value={form.propertyType} onChange={(e) => set("propertyType", e.target.value)}>
@@ -140,8 +150,17 @@ export function PropertyForm({
         <label className="field">中介姓名
           <input value={form.agentName || ""} onChange={(e) => set("agentName", e.target.value)} />
         </label>
-        <label className="field">中介电话
-          <input value={form.agentPhone || ""} onChange={(e) => set("agentPhone", e.target.value)} placeholder="81234567" />
+        <label className="field span-2">中介电话或 WhatsApp 链接
+          <input
+            value={form.agentPhone || ""}
+            onChange={(e) => set("agentPhone", e.target.value)}
+            placeholder="9123 4567 / +65 91234567 / https://wa.me/6591234567"
+          />
+          {whatsappLink(form.agentPhone, { name: form.name, unitNumber: form.unitNumber }) ? (
+            <span className="meta">保存后可一键打开 WhatsApp 联系中介。</span>
+          ) : form.agentPhone ? (
+            <span className="meta">请填写新加坡手机号，或粘贴 wa.me / api.whatsapp.com 链接。</span>
+          ) : null}
         </label>
         <label className="field span-2">地址
           <input value={form.address || ""} onChange={(e) => set("address", e.target.value)} />

@@ -5,8 +5,8 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { FengShuiStudio } from "@/components/FengShuiStudio";
 import { PropertyForm } from "@/components/PropertyForm";
+import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { api, money, photoUrl, unitPrice } from "@/lib/client";
-import { whatsappLink } from "@/lib/phone";
 import { CON_TAGS, PRO_TAGS, type NoteItem, type Property } from "@/lib/types";
 
 function NotesEditor({
@@ -84,8 +84,6 @@ export default function PropertyDetailPage() {
   if (error) return <main className="page"><p className="notice">{error}</p></main>;
   if (!property) return <main className="page"><p className="meta">正在打开房源…</p></main>;
 
-  const wa = whatsappLink(property.agentPhone);
-
   async function saveNotes(patch: Partial<Property>) {
     if (!property) return;
     const data = await api<{ property: Property }>(`/api/properties/${property.id}`, {
@@ -100,6 +98,7 @@ export default function PropertyDetailPage() {
       <div className="hero">
         <div>
           <h1>{property.name}</h1>
+          {property.unitNumber ? <div className="unit-no" style={{ marginTop: 8 }}>{property.unitNumber}</div> : <p className="meta">门牌未填</p>}
           <p>
             {property.isSample ? "示例房源 · " : ""}
             {property.status} · {property.propertyType} · {property.district || "邮区未填"} · {money(property.monthlyRent)}/月
@@ -107,7 +106,7 @@ export default function PropertyDetailPage() {
           </p>
         </div>
         <div className="actions">
-          {wa ? <a className="btn amber" href={wa} target="_blank" rel="noreferrer">WhatsApp 联系中介</a> : null}
+          <WhatsAppButton phone={property.agentPhone} name={property.name} unitNumber={property.unitNumber} />
           <button className="btn" onClick={() => setEditing((v) => !v)}>{editing ? "收起编辑" : "编辑资料"}</button>
           <Link className="btn" href="/compare">去对比</Link>
         </div>
@@ -129,6 +128,7 @@ export default function PropertyDetailPage() {
       ) : (
         <section className="panel" style={{ padding: 16 }}>
           <div className="meta">
+            <span>{property.unitNumber || "门牌未填"}</span>
             <span>{property.nearestMrt || "地铁未填"} {property.walkMinutes != null ? `${property.walkMinutes} 分钟` : ""}</span>
             <span>{property.sizeSqft ?? "—"} sqft</span>
             <span>{property.bedrooms ?? "—"} 房 {property.bathrooms ?? "—"} 卫</span>
@@ -142,7 +142,10 @@ export default function PropertyDetailPage() {
           {property.description ? <p>{property.description}</p> : null}
           {property.viewingNotes ? <p className="meta">看房备注：{property.viewingNotes}</p> : null}
           {property.agentName || property.agentPhone ? <p className="meta">中介：{property.agentName || "未填"} {property.agentPhone || ""}</p> : null}
-          {property.listingUrl ? <p><a href={property.listingUrl} target="_blank" rel="noreferrer">打开原房源链接</a></p> : null}
+          <div className="actions">
+            <WhatsAppButton phone={property.agentPhone} name={property.name} unitNumber={property.unitNumber} />
+            {property.listingUrl ? <a className="btn" href={property.listingUrl} target="_blank" rel="noreferrer">打开原房源链接</a> : null}
+          </div>
         </section>
       )}
 

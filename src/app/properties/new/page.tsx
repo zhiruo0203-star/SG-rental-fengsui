@@ -12,7 +12,7 @@ export default function NewPropertyPage() {
       <div className="hero">
         <div>
           <h1>新增房源</h1>
-          <p>先记下名称、租金和地铁，看完再补优点、缺点和户型图。</p>
+          <p>先记下名称、门牌、租金和地铁，看完再补优点、缺点和户型图。</p>
         </div>
       </div>
       <PropertyForm

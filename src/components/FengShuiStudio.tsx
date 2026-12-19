@@ -147,11 +147,11 @@ export function FengShuiStudio({ property, onSaved }: { property: Property; onSa
             {planId && showGrid ? (
               <svg className="overlay" viewBox="0 0 100 100" preserveAspectRatio="none">
                 <g transform={`rotate(${state.northDeg} 50 50)`} opacity="0.9">
-                  <rect x="8" y="8" width="84" height="84" fill="rgba(255,253,248,0.18)" stroke="#1f6b56" strokeWidth="0.45" />
-                  <line x1="36" y1="8" x2="36" y2="92" stroke="#1f6b56" strokeWidth="0.35" />
-                  <line x1="64" y1="8" x2="64" y2="92" stroke="#1f6b56" strokeWidth="0.35" />
-                  <line x1="8" y1="36" x2="92" y2="36" stroke="#1f6b56" strokeWidth="0.35" />
-                  <line x1="8" y1="64" x2="92" y2="64" stroke="#1f6b56" strokeWidth="0.35" />
+                  <rect x="8" y="8" width="84" height="84" fill="rgba(251,247,238,0.18)" stroke="#C5A059" strokeWidth="0.45" />
+                  <line x1="36" y1="8" x2="36" y2="92" stroke="#C5A059" strokeWidth="0.35" />
+                  <line x1="64" y1="8" x2="64" y2="92" stroke="#C5A059" strokeWidth="0.35" />
+                  <line x1="8" y1="36" x2="92" y2="36" stroke="#C5A059" strokeWidth="0.35" />
+                  <line x1="8" y1="64" x2="92" y2="64" stroke="#C5A059" strokeWidth="0.35" />
                 </g>
               </svg>
             ) : null}
@@ -247,15 +247,16 @@ export function FengShuiStudio({ property, onSaved }: { property: Property; onSa
               window.addEventListener("pointerup", up);
             }}
           >
-            <circle cx="84" cy="84" r="78" fill="#fffdf8" stroke="#e4d9c8" />
+            <circle cx="84" cy="84" r="78" fill="#ffffff" stroke="#C5A059" strokeWidth="2" />
+            <circle cx="84" cy="84" r="68" fill="none" stroke="#E8E2D5" />
             <g transform={`rotate(${state.northDeg} 84 84)`}>
-              <polygon points="84,18 92,84 84,76 76,84" fill="#8c4a3a" />
+              <polygon points="84,18 92,84 84,76 76,84" fill="#C5A059" />
             </g>
             {[
-              ["北", 0, "#8c4a3a"],
-              ["东", 90, "#746c63"],
-              ["南", 180, "#746c63"],
-              ["西", 270, "#746c63"],
+              ["北", 0, "#111111"],
+              ["东", 90, "#5c5c5c"],
+              ["南", 180, "#5c5c5c"],
+              ["西", 270, "#5c5c5c"],
             ].map(([label, offset, color]) => {
               const rad = ((state.northDeg + Number(offset) - 90) * Math.PI) / 180;
               return (

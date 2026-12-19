@@ -12,6 +12,7 @@ type ImportImage = { filename: string; mime: string; dataUrl: string };
 function toInput(extracted: Partial<ExtractedListing> & { title?: string | null; coverImage?: string | null }, fallbackName = ""): PropertyInput {
   return {
     name: extracted.title || extracted.name || fallbackName || "未命名房源",
+    unitNumber: extracted.unitNumber,
     propertyType: extracted.propertyType || "Condo",
     district: extracted.district,
     nearestMrt: extracted.nearestMrt,
@@ -21,6 +22,7 @@ function toInput(extracted: Partial<ExtractedListing> & { title?: string | null;
     bedrooms: extracted.bedrooms,
     bathrooms: extracted.bathrooms,
     furnishing: extracted.furnishing,
+    agentName: extracted.agentName,
     agentPhone: extracted.agentPhone,
     listingUrl: extracted.listingUrl,
     description: extracted.description,
@@ -98,7 +100,7 @@ export default function ImportPage() {
                     setDraft(toInput({ ...(data.extracted || {}), listingUrl: url }, ""));
                   } else if (data.listing) {
                     setDraft(toInput({ ...data.listing, listingUrl: data.listing.sourceUrl || url, name: data.listing.title }));
-                    setHint("已尽量读取标题、租金和介绍，请核对后再保存。");
+                    setHint("已尽量读取标题、租金、介绍和中介联系方式，请核对后再保存。");
                   }
                 } catch (err) {
                   setHint(err instanceof Error ? err.message : "读取失败，请改用粘贴文字。");
@@ -170,7 +172,7 @@ export default function ImportPage() {
               });
               setImages(data.images || []);
               setDraft(toInput(data.extracted));
-              setHint("已提取链接、租金、面积、地铁和电话。");
+              setHint("已提取链接、租金、面积、门牌、地铁和电话。");
             }}
           >
             提取消息
@@ -206,7 +208,7 @@ export default function ImportPage() {
             <label className="field">或附加到已有房源
               <select value={attachId} onChange={(e) => setAttachId(e.target.value)}>
                 <option value="">选择房源</option>
-                {properties.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                {properties.map((item) => <option key={item.id} value={item.id}>{item.unitNumber ? `${item.name} · ${item.unitNumber}` : item.name}</option>)}
               </select>
             </label>
             <button
@@ -219,8 +221,10 @@ export default function ImportPage() {
                   body: JSON.stringify({
                     viewingNotes: draft.viewingNotes,
                     description: draft.description,
+                    agentName: draft.agentName,
                     agentPhone: draft.agentPhone,
                     listingUrl: draft.listingUrl,
+                    unitNumber: draft.unitNumber,
                     notes: draft.description,
                   }),
                 });

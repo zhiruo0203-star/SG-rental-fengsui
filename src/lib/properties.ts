@@ -13,13 +13,14 @@ import {
   type PropertyType,
   type Status,
 } from "./types";
-import { normalizeSgPhone } from "./phone";
+import { normalizeAgentContact, normalizeSgPhone } from "./phone";
 import { safeListingUrl } from "./extract";
 
 type PropertyRow = {
   id: string | number;
   is_sample: boolean;
   name: string;
+  unit_number: string | null;
   property_type: string;
   district: string | null;
   nearest_mrt: string | null;
@@ -92,6 +93,7 @@ function mapProperty(row: PropertyRow, photos: PhotoMeta[]): Property {
     id: Number(row.id),
     isSample: Boolean(row.is_sample),
     name: row.name,
+    unitNumber: row.unit_number,
     propertyType: row.property_type as PropertyType,
     district: row.district,
     nearestMrt: row.nearest_mrt,
@@ -212,7 +214,7 @@ export function validatePropertyInput(input: PropertyInput, partial = false): { 
     value: {
       ...input,
       name: name ?? input.name,
-      agentPhone: input.agentPhone ? normalizeSgPhone(input.agentPhone) ?? cleanText(input.agentPhone, 30) : null,
+      agentPhone: input.agentPhone ? normalizeAgentContact(input.agentPhone) : null,
       listingUrl: input.listingUrl ? safeListingUrl(input.listingUrl) : null,
     },
   };
@@ -232,17 +234,18 @@ export async function createProperty(viewer: Viewer, input: PropertyInput, isSam
   const v = checked.value;
   const rows = await sql<PropertyRow>(
     `insert into properties (
-      owner_sub, stage, is_sample, name, property_type, district, nearest_mrt, walk_minutes,
+      owner_sub, stage, is_sample, name, unit_number, property_type, district, nearest_mrt, walk_minutes,
       monthly_rent, size_sqft, bedrooms, bathrooms, lease_term, move_in_date, furnishing, status,
       rating, agent_name, agent_phone, listing_url, address, description, notes, pros, cons, viewing_notes
     ) values (
-      $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24::jsonb,$25::jsonb,$26
+      $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25::jsonb,$26::jsonb,$27
     ) returning *`,
     [
       viewer.sub,
       viewer.stage,
       isSample,
       v.name,
+      cleanText(v.unitNumber, 40),
       v.propertyType && PROPERTY_TYPES.includes(v.propertyType as PropertyType) ? v.propertyType : "Condo",
       v.district || null,
       cleanText(v.nearestMrt, 60),
@@ -275,6 +278,7 @@ export async function updateProperty(viewer: Viewer, id: number, input: Property
   if (!existing) return null;
   const merged: PropertyInput = {
     name: input.name ?? existing.name,
+    unitNumber: input.unitNumber === undefined ? existing.unitNumber : input.unitNumber,
     propertyType: input.propertyType ?? existing.propertyType,
     district: input.district === undefined ? existing.district : input.district,
     nearestMrt: input.nearestMrt === undefined ? existing.nearestMrt : input.nearestMrt,
@@ -303,10 +307,10 @@ export async function updateProperty(viewer: Viewer, id: number, input: Property
   const v = checked.value;
   await sql(
     `update properties set
-      name=$4, property_type=$5, district=$6, nearest_mrt=$7, walk_minutes=$8,
-      monthly_rent=$9, size_sqft=$10, bedrooms=$11, bathrooms=$12, lease_term=$13, move_in_date=$14,
-      furnishing=$15, status=$16, rating=$17, agent_name=$18, agent_phone=$19, listing_url=$20,
-      address=$21, description=$22, notes=$23, pros=$24::jsonb, cons=$25::jsonb, viewing_notes=$26,
+      name=$4, unit_number=$5, property_type=$6, district=$7, nearest_mrt=$8, walk_minutes=$9,
+      monthly_rent=$10, size_sqft=$11, bedrooms=$12, bathrooms=$13, lease_term=$14, move_in_date=$15,
+      furnishing=$16, status=$17, rating=$18, agent_name=$19, agent_phone=$20, listing_url=$21,
+      address=$22, description=$23, notes=$24, pros=$25::jsonb, cons=$26::jsonb, viewing_notes=$27,
       updated_at=now()
      where id=$1 and owner_sub=$2 and stage=$3`,
     [
@@ -314,6 +318,7 @@ export async function updateProperty(viewer: Viewer, id: number, input: Property
       viewer.sub,
       viewer.stage,
       v.name,
+      cleanText(v.unitNumber, 40),
       v.propertyType,
       v.district || null,
       cleanText(v.nearestMrt, 60),
@@ -328,7 +333,7 @@ export async function updateProperty(viewer: Viewer, id: number, input: Property
       v.status,
       v.rating ?? null,
       cleanText(v.agentName, 60),
-      v.agentPhone ? normalizeSgPhone(v.agentPhone) ?? cleanText(v.agentPhone, 30) : null,
+      v.agentPhone ? normalizeAgentContact(v.agentPhone) : null,
       v.listingUrl ? safeListingUrl(v.listingUrl) : null,
       cleanText(v.address, 200),
       cleanText(v.description, 4000),

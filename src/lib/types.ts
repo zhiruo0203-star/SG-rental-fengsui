@@ -22,6 +22,7 @@ export type Property = {
   id: number;
   isSample: boolean;
   name: string;
+  unitNumber: string | null;
   propertyType: PropertyType;
   district: string | null;
   nearestMrt: string | null;
@@ -56,6 +57,7 @@ export type Property = {
 
 export type PropertyInput = {
   name: string;
+  unitNumber?: string | null;
   propertyType?: string;
   district?: string | null;
   nearestMrt?: string | null;

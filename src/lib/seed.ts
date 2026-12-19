@@ -18,9 +18,30 @@ async function prefs(viewer: Viewer) {
   return rows[0] ?? null;
 }
 
+const SAMPLE_UNITS: Record<string, string> = {
+  "The Sail @ Marina Bay": "Tower 1 #32-08",
+  "Tampines GreenRidges": "Blk 861 #09-12",
+  "Holland Residences": "Blk 8 #12-03",
+};
+
+async function fillSampleUnits(viewer: Viewer) {
+  for (const [name, unitNumber] of Object.entries(SAMPLE_UNITS)) {
+    await sql(
+      `update properties
+       set unit_number = $1
+       where owner_sub = $2 and stage = $3 and is_sample = true and name = $4
+         and (unit_number is null or unit_number = '')`,
+      [unitNumber, viewer.sub, viewer.stage, name],
+    );
+  }
+}
+
 export async function ensureSamples(viewer: Viewer) {
   const existing = await listProperties(viewer);
-  if (existing.length > 0) return existing;
+  if (existing.length > 0) {
+    await fillSampleUnits(viewer);
+    return listProperties(viewer);
+  }
   const pref = await prefs(viewer);
   if (pref?.samples_cleared) return existing;
   await seedSamples(viewer);
@@ -59,6 +80,7 @@ async function seedSamples(viewer: Viewer) {
     viewer,
     {
       name: "The Sail @ Marina Bay",
+      unitNumber: "Tower 1 #32-08",
       propertyType: "Condo",
       district: "D01",
       nearestMrt: "Raffles Place",
@@ -113,6 +135,7 @@ async function seedSamples(viewer: Viewer) {
     viewer,
     {
       name: "Tampines GreenRidges",
+      unitNumber: "Blk 861 #09-12",
       propertyType: "HDB",
       district: "D18",
       nearestMrt: "Tampines",
@@ -167,6 +190,7 @@ async function seedSamples(viewer: Viewer) {
     viewer,
     {
       name: "Holland Residences",
+      unitNumber: "Blk 8 #12-03",
       propertyType: "Condo",
       district: "D10",
       nearestMrt: "Holland Village",

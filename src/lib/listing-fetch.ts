@@ -1,5 +1,6 @@
 import { load } from "cheerio";
 import { extractFromText, safeListingUrl } from "./extract";
+import { extractWhatsAppUrl, normalizeAgentContact, normalizeSgPhone, parseWhatsAppUrl } from "./phone";
 
 const MAX_BYTES = 1_500_000;
 const TIMEOUT_MS = 8000;
@@ -19,6 +20,9 @@ export type ListingFetchResult =
       description: string | null;
       propertyType: string | null;
       furnishing: string | null;
+      unitNumber: string | null;
+      agentName: string | null;
+      agentPhone: string | null;
     }
   | {
       ok: false;
@@ -53,6 +57,72 @@ function meta($: ReturnType<typeof load>, names: string[]): string | null {
     if (value?.trim()) return value.trim();
   }
   return null;
+}
+
+function walkJson(value: unknown, visit: (node: Record<string, unknown>) => void) {
+  if (!value) return;
+  if (Array.isArray(value)) {
+    for (const item of value) walkJson(item, visit);
+    return;
+  }
+  if (typeof value !== "object") return;
+  const node = value as Record<string, unknown>;
+  visit(node);
+  for (const child of Object.values(node)) walkJson(child, visit);
+}
+
+function extractAgentFromPage($: ReturnType<typeof load>, html: string): { agentName: string | null; agentPhone: string | null } {
+  let agentName: string | null = null;
+  let agentPhone: string | null = null;
+
+  const waHrefs = [
+    ...$("a[href*='wa.me'], a[href*='whatsapp.com']")
+      .map((_, el) => $(el).attr("href") || "")
+      .get(),
+    extractWhatsAppUrl(html) ?? "",
+  ].filter(Boolean);
+  for (const href of waHrefs) {
+    const parsed = parseWhatsAppUrl(href.startsWith("http") ? href : `https://${href.replace(/^\/\//, "")}`);
+    const phone = normalizeAgentContact(parsed?.phone ?? href);
+    if (phone) {
+      agentPhone = phone;
+      break;
+    }
+  }
+
+  if (!agentPhone) {
+    const tel = $("a[href^='tel:']").first().attr("href") || "";
+    agentPhone = normalizeSgPhone(tel);
+  }
+
+  for (const block of html.matchAll(/<script[^>]*type=["']application\/ld\json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+    try {
+      walkJson(JSON.parse(block[1]), (node) => {
+        const type = String(node["@type"] ?? "");
+        const looksLikeAgent = /RealEstateAgent|Person|Organization|LocalBusiness/i.test(type);
+        if (!agentName && looksLikeAgent && typeof node.name === "string" && node.name.trim()) {
+          agentName = node.name.trim().slice(0, 60);
+        }
+        if (!agentPhone && typeof node.telephone === "string") {
+          agentPhone = normalizeAgentContact(node.telephone);
+        }
+        if (!agentPhone && typeof node.sameAs === "string") {
+          agentPhone = normalizeAgentContact(node.sameAs);
+        }
+      });
+    } catch {
+      // Ignore malformed JSON-LD blocks and keep scanning the page.
+    }
+  }
+
+  if (!agentName) {
+    const labeled =
+      $("[class*='agent'] [class*='name'], [data-testid*='agent'] , .agent-name, .listing-agent").first().text().trim() ||
+      "";
+    if (labeled && labeled.length <= 60) agentName = labeled;
+  }
+
+  return { agentName, agentPhone };
 }
 
 function jsonLdBits(html: string): string {
@@ -159,6 +229,7 @@ export async function fetchListing(rawUrl: string): Promise<ListingFetchResult> 
     const coverImage = safeCover(meta($, ["og:image", "twitter:image"]), page.url);
     const blob = [title, description, jsonLdBits(page.html), $("body").text().slice(0, 8000)].filter(Boolean).join("\n");
     const extracted = extractFromText(blob);
+    const agent = extractAgentFromPage($, page.html);
 
     return {
       ok: true,
@@ -174,6 +245,9 @@ export async function fetchListing(rawUrl: string): Promise<ListingFetchResult> 
       description: (description || extracted.description)?.slice(0, 2000) ?? null,
       propertyType: extracted.propertyType,
       furnishing: extracted.furnishing,
+      unitNumber: extracted.unitNumber,
+      agentName: agent.agentName ?? extracted.agentName,
+      agentPhone: agent.agentPhone ?? extracted.agentPhone,
     };
   } catch {
     return {

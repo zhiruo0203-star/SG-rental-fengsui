@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { api, money } from "@/lib/client";
 import type { Property } from "@/lib/types";
 
@@ -62,7 +63,7 @@ export default function ComparePage() {
       <div className="tags" style={{ marginBottom: 14 }}>
         {properties.map((item) => (
           <button key={item.id} className={`tag ${selected.includes(item.id) ? "on" : ""}`} onClick={() => toggle(item.id)}>
-            {item.name}
+            {item.unitNumber ? `${item.name} · ${item.unitNumber}` : item.name}
           </button>
         ))}
       </div>
@@ -75,6 +76,7 @@ export default function ComparePage() {
                 {rows.map((item) => (
                   <th key={item.id}>
                     <Link href={`/properties/${item.id}`}>{item.name}</Link>
+                    {item.unitNumber ? <div className="unit-no">{item.unitNumber}</div> : null}
                     {item.isSample ? <div className="pill sample">示例房源</div> : null}
                   </th>
                 ))}
@@ -82,6 +84,7 @@ export default function ComparePage() {
             </thead>
             <tbody>
               <tr><td>状态</td>{rows.map((item) => <td key={item.id}>{item.status}</td>)}</tr>
+              <tr><td>门牌</td>{rows.map((item) => <td key={item.id}>{item.unitNumber || "—"}</td>)}</tr>
               <tr><td>月租</td>{rows.map((item) => <td key={item.id}>{money(item.monthlyRent)}/月</td>)}</tr>
               <tr><td>面积</td>{rows.map((item) => <td key={item.id}>{item.sizeSqft ?? "—"} sqft</td>)}</tr>
               <tr><td>单价</td>{rows.map((item) => <td key={item.id}>{item.pricePerSqft ? `S$${item.pricePerSqft.toFixed(2)}` : "—"}</td>)}</tr>
@@ -90,6 +93,18 @@ export default function ComparePage() {
               <tr><td>风水</td>{rows.map((item) => <td key={item.id}>{item.fengShuiScore ?? "—"}<div className="meta">{item.fengShuiHeadline}</div></td>)}</tr>
               <tr><td>优点</td>{rows.map((item) => <td key={item.id}>{item.pros.map((p) => p.text).join("、") || "—"}</td>)}</tr>
               <tr><td>缺点</td>{rows.map((item) => <td key={item.id}>{item.cons.map((p) => p.text).join("、") || "—"}</td>)}</tr>
+              <tr><td>中介</td>{rows.map((item) => <td key={item.id}>{item.agentName || "—"}<div className="meta">{item.agentPhone || ""}</div></td>)}</tr>
+              <tr>
+                <td>联系</td>
+                {rows.map((item) => (
+                  <td key={item.id}>
+                    <div className="actions">
+                      <WhatsAppButton phone={item.agentPhone} name={item.name} unitNumber={item.unitNumber} />
+                      {item.listingUrl ? <a className="btn" href={item.listingUrl} target="_blank" rel="noreferrer">原房源链接</a> : <span className="meta">无房源链接</span>}
+                    </div>
+                  </td>
+                ))}
+              </tr>
             </tbody>
           </table>
         </div>
