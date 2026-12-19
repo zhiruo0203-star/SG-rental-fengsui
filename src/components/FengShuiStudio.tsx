@@ -74,7 +74,8 @@ export function FengShuiStudio({ property, onSaved }: { property: Property; onSa
 
   const sectors = sectorStars(state.sitting ?? "坐北朝南", state.northDeg);
   const planId = state.floorplanPhotoId ?? property.floorplanPhotoId;
-  const ready = Boolean(planId) && state.pins.some((pin) => pin.kind === "door");
+  const planSrc = planId ? photoUrl(planId) : property.floorplanImageUrl;
+  const ready = Boolean(planSrc) && state.pins.some((pin) => pin.kind === "door");
 
   function rotatePoint(x: number, y: number) {
     const rad = (state.northDeg * Math.PI) / 180;
@@ -124,7 +125,7 @@ export function FengShuiStudio({ property, onSaved }: { property: Property; onSa
             onPointerDown={(event) => {
               if ((event.target as HTMLElement).dataset.pin) return;
               const point = pointFromEvent(event);
-              if (!point || !planId) return;
+              if (!point || !planSrc) return;
               setState((prev) => ({
                 ...prev,
                 pins: [...prev.pins, { id: `${kind}-${Date.now()}`, kind, x: point.x, y: point.y }],
@@ -143,8 +144,8 @@ export function FengShuiStudio({ property, onSaved }: { property: Property; onSa
               dragPin.current = null;
             }}
           >
-            {planId ? <img src={photoUrl(planId)} alt="户型图" /> : <div className="empty">请先上传户型图 PNG / JPG / WebP</div>}
-            {planId && showGrid ? (
+            {planSrc ? <img src={planSrc} alt="户型图" /> : <div className="empty">请先上传户型图 PNG / JPG / WebP</div>}
+            {planSrc && showGrid ? (
               <svg className="overlay" viewBox="0 0 100 100" preserveAspectRatio="none">
                 <g transform={`rotate(${state.northDeg} 50 50)`} opacity="0.9">
                   <rect x="8" y="8" width="84" height="84" fill="rgba(251,247,238,0.18)" stroke="#C5A059" strokeWidth="0.45" />
@@ -155,7 +156,7 @@ export function FengShuiStudio({ property, onSaved }: { property: Property; onSa
                 </g>
               </svg>
             ) : null}
-            {planId && showGrid
+            {planSrc && showGrid
               ? sectors.map((sector) => {
                   const rad = ((sector.centerAngle - 90) * Math.PI) / 180;
                   const x = 50 + Math.cos(rad) * 30;
@@ -171,10 +172,10 @@ export function FengShuiStudio({ property, onSaved }: { property: Property; onSa
                   );
                 })
               : null}
-            {planId && showGrid ? (
+            {planSrc && showGrid ? (
               <span className="map-label" style={{ left: "50%", top: "50%" }}>中宫</span>
             ) : null}
-            {planId && showGrid ? (
+            {planSrc && showGrid ? (
               <span
                 className="map-label north"
                 style={{ left: `${rotatePoint(50, 8).x}%`, top: `${rotatePoint(50, 8).y}%` }}

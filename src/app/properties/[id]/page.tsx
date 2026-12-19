@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { CoverImage } from "@/components/CoverImage";
+import { NoteTags } from "@/components/NoteTags";
+import { StatusToggle } from "@/components/StatusToggle";
 import { FengShuiStudio } from "@/components/FengShuiStudio";
 import { PropertyForm } from "@/components/PropertyForm";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
@@ -104,9 +106,21 @@ export default function PropertyDetailPage() {
           {property.unitNumber ? <div className="unit-no" style={{ marginTop: 8 }}>{property.unitNumber}</div> : <p className="meta">门牌未填</p>}
           <p>
             {property.isSample ? "示例房源 · " : ""}
-            {property.status} · {property.propertyType} · {property.district || "邮区未填"} · {money(property.monthlyRent)}/月
+            {property.propertyType} · {property.district || "邮区未填"} · {money(property.monthlyRent)}/月
             {property.pricePerSqft ? ` · ${unitPrice(property.pricePerSqft)}/sqft` : ""}
           </p>
+          <div style={{ marginTop: 10 }}>
+            <StatusToggle
+              value={property.status}
+              onChange={(next) => {
+                setProperty({ ...property, status: next });
+                void api<{ property: Property }>(`/api/properties/${property.id}`, {
+                  method: "PATCH",
+                  body: JSON.stringify({ status: next }),
+                }).then((data) => setProperty(data.property)).catch(() => void load());
+              }}
+            />
+          </div>
         </div>
         <div className="actions">
           <WhatsAppButton phone={property.agentPhone} name={property.name} unitNumber={property.unitNumber} />
@@ -139,8 +153,18 @@ export default function PropertyDetailPage() {
             <span>{property.leaseTerm || "租期未填"}</span>
             <span>入住 {property.moveInDate || "未填"}</span>
             <span>{property.rating ? `${property.rating} 星` : "尚未评分"}</span>
-            <span>{property.fengShuiScore != null ? `风水 ${property.fengShuiScore}` : "未做风水"}</span>
+            <span>          {property.fengShuiScore != null ? `风水 ${property.fengShuiScore}` : "未做风水"}</span>
           </div>
+          <NoteTags pros={property.pros} cons={property.cons} />
+          {property.floorplanImageUrl || property.floorplanPhotoId ? (
+            <div className="floorplan-preview">
+              <img
+                src={property.floorplanPhotoId ? photoUrl(property.floorplanPhotoId) : property.floorplanImageUrl || ""}
+                alt={`${property.name} 户型图`}
+              />
+              <a className="btn primary" href="#fengshui">打开风水罗盘</a>
+            </div>
+          ) : null}
           {property.fengShuiHeadline ? <p>{property.fengShuiHeadline}</p> : null}
           {property.description ? <p>{property.description}</p> : null}
           {property.viewingNotes ? <p className="meta">看房备注：{property.viewingNotes}</p> : null}

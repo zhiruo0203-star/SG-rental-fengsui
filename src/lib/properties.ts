@@ -40,6 +40,7 @@ type PropertyRow = {
   agent_phone: string | null;
   listing_url: string | null;
   cover_image_url: string | null;
+  floorplan_image_url: string | null;
   address: string | null;
   description: string | null;
   notes: string | null;
@@ -115,6 +116,7 @@ function mapProperty(row: PropertyRow, photos: PhotoMeta[]): Property {
     agentPhone: row.agent_phone,
     listingUrl: row.listing_url,
     coverImageUrl: row.cover_image_url,
+    floorplanImageUrl: row.floorplan_image_url,
     address: row.address,
     description: row.description,
     notes: row.notes,
@@ -221,6 +223,7 @@ export function validatePropertyInput(input: PropertyInput, partial = false): { 
       agentPhone: input.agentPhone ? normalizeAgentContact(input.agentPhone) : null,
       listingUrl: input.listingUrl ? extractListingUrl(input.listingUrl) : null,
       coverImageUrl: input.coverImageUrl ? safeCoverImageUrl(input.coverImageUrl) : null,
+      floorplanImageUrl: input.floorplanImageUrl ? safeCoverImageUrl(input.floorplanImageUrl) : null,
     },
   };
 }
@@ -241,9 +244,9 @@ export async function createProperty(viewer: Viewer, input: PropertyInput, isSam
     `insert into properties (
       owner_sub, stage, is_sample, name, unit_number, property_type, district, nearest_mrt, walk_minutes,
       monthly_rent, size_sqft, bedrooms, bathrooms, lease_term, move_in_date, furnishing, status,
-      rating, agent_name, agent_phone, listing_url, cover_image_url, address, description, notes, pros, cons, viewing_notes
+      rating, agent_name, agent_phone, listing_url, cover_image_url, floorplan_image_url, address, description, notes, pros, cons, viewing_notes
     ) values (
-      $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26::jsonb,$27::jsonb,$28
+      $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27::jsonb,$28::jsonb,$29
     ) returning *`,
     [
       viewer.sub,
@@ -262,12 +265,13 @@ export async function createProperty(viewer: Viewer, input: PropertyInput, isSam
       v.leaseTerm || null,
       v.moveInDate || null,
       v.furnishing || null,
-      v.status && STATUSES.includes(v.status as Status) ? v.status : "待看",
+      v.status && STATUSES.includes(v.status as Status) ? v.status : "待确认",
       v.rating ?? null,
       cleanText(v.agentName, 60),
       v.agentPhone || null,
       v.listingUrl || null,
       v.coverImageUrl || null,
+      v.floorplanImageUrl || null,
       cleanText(v.address, 200),
       cleanText(v.description, 4000),
       cleanText(v.notes, 2000),
@@ -302,6 +306,7 @@ export async function updateProperty(viewer: Viewer, id: number, input: Property
     agentPhone: input.agentPhone === undefined ? existing.agentPhone : input.agentPhone,
     listingUrl: input.listingUrl === undefined ? existing.listingUrl : input.listingUrl,
     coverImageUrl: input.coverImageUrl === undefined ? existing.coverImageUrl : input.coverImageUrl,
+    floorplanImageUrl: input.floorplanImageUrl === undefined ? existing.floorplanImageUrl : input.floorplanImageUrl,
     address: input.address === undefined ? existing.address : input.address,
     description: input.description === undefined ? existing.description : input.description,
     notes: input.notes === undefined ? existing.notes : input.notes,
@@ -317,7 +322,7 @@ export async function updateProperty(viewer: Viewer, id: number, input: Property
       name=$4, unit_number=$5, property_type=$6, district=$7, nearest_mrt=$8, walk_minutes=$9,
       monthly_rent=$10, size_sqft=$11, bedrooms=$12, bathrooms=$13, lease_term=$14, move_in_date=$15,
       furnishing=$16, status=$17, rating=$18, agent_name=$19, agent_phone=$20, listing_url=$21,
-      cover_image_url=$22, address=$23, description=$24, notes=$25, pros=$26::jsonb, cons=$27::jsonb, viewing_notes=$28,
+      cover_image_url=$22, floorplan_image_url=$23, address=$24, description=$25, notes=$26, pros=$27::jsonb, cons=$28::jsonb, viewing_notes=$29,
       updated_at=now()
      where id=$1 and owner_sub=$2 and stage=$3`,
     [
@@ -343,6 +348,7 @@ export async function updateProperty(viewer: Viewer, id: number, input: Property
       v.agentPhone ? normalizeAgentContact(v.agentPhone) : null,
       v.listingUrl ? extractListingUrl(v.listingUrl) : null,
       v.coverImageUrl ? safeCoverImageUrl(v.coverImageUrl) : null,
+      v.floorplanImageUrl ? safeCoverImageUrl(v.floorplanImageUrl) : null,
       cleanText(v.address, 200),
       cleanText(v.description, 4000),
       cleanText(v.notes, 2000),

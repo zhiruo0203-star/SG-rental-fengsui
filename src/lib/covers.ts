@@ -1,4 +1,4 @@
-const LOCAL_COVER = /^\/covers\/[0-9]+\.jpe?g$/i;
+const LOCAL_COVER = /^\/(?:covers|floorplans)\/[0-9]+\.jpe?g$/i;
 
 export function safeCoverImageUrl(raw: string | null | undefined): string | null {
   if (!raw) return null;

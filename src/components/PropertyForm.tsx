@@ -20,7 +20,7 @@ const empty: PropertyInput = {
   leaseTerm: "1年",
   moveInDate: "",
   furnishing: "全配",
-  status: "待看",
+  status: "待确认",
   rating: null,
   agentName: "",
   agentPhone: "",

@@ -27,9 +27,10 @@ function toInput(extracted: Partial<ExtractedListing> & { title?: string | null;
     agentPhone: extracted.agentPhone,
     listingUrl: extracted.listingUrl,
     coverImageUrl: extracted.coverImage ?? null,
+    floorplanImageUrl: extracted.floorPlanImage ?? null,
     description: extracted.description,
     viewingNotes: extracted.viewingNotes,
-    status: "待看",
+    status: "待确认",
   };
 }
 

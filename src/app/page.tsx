@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { CoverImage } from "@/components/CoverImage";
+import { NoteTags } from "@/components/NoteTags";
+import { StatusToggle } from "@/components/StatusToggle";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { api, money, unitPrice } from "@/lib/client";
-import { DISTRICTS, PROPERTY_TYPES, STATUSES, type Property } from "@/lib/types";
+import { DISTRICTS, PROPERTY_TYPES, STATUSES, type Property, type Status } from "@/lib/types";
 
 export default function HomePage() {
   const [properties, setProperties] = useState<Property[]>([]);
@@ -62,10 +64,18 @@ export default function HomePage() {
 
       <div className="toolbar">
         <input placeholder="搜索楼盘、门牌或地铁" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <select value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option>全部</option>
-          {STATUSES.map((item) => <option key={item}>{item}</option>)}
-        </select>
+        <div className="status-toggle" role="group" aria-label="按状态筛选">
+          {["全部", ...STATUSES].map((item) => (
+            <button
+              key={item}
+              type="button"
+              className={`status-toggle-btn ${item === "满意" ? "good" : item === "淘汰" ? "out" : "wait"} ${status === item ? "on" : ""}`}
+              onClick={() => setStatus(item)}
+            >
+              {item}
+            </button>
+          ))}
+        </div>
         <select value={district} onChange={(e) => setDistrict(e.target.value)}>
           <option>全部</option>
           {DISTRICTS.map((item) => <option key={item}>{item}</option>)}
@@ -96,8 +106,21 @@ export default function HomePage() {
                   {item.isSample ? <span className="pill sample">示例房源</span> : null}
                 </div>
                 {item.unitNumber ? <div className="unit-no">{item.unitNumber}</div> : <div className="meta">门牌未填</div>}
+                <StatusToggle
+                  value={item.status}
+                  onChange={(next: Status) => {
+                    setProperties((prev) => prev.map((row) => (row.id === item.id ? { ...row, status: next } : row)));
+                    void api<{ property: Property }>(`/api/properties/${item.id}`, {
+                      method: "PATCH",
+                      body: JSON.stringify({ status: next }),
+                    }).then((data) => {
+                      setProperties((prev) => prev.map((row) => (row.id === item.id ? data.property : row)));
+                    }).catch(() => {
+                      void load();
+                    });
+                  }}
+                />
                 <div className="meta">
-                  <span className="pill">{item.status}</span>
                   <span>{item.propertyType}</span>
                   <span>{item.district || "邮区未填"}</span>
                   <span>{item.nearestMrt || "地铁未填"}{item.walkMinutes != null ? ` · ${item.walkMinutes} 分钟` : ""}</span>
@@ -115,7 +138,7 @@ export default function HomePage() {
                   )}
                 </div>
                 {item.fengShuiHeadline ? <div className="meta">{item.fengShuiHeadline}</div> : null}
-                <div className="meta">优点：{item.pros.map((p) => p.text).join("、") || "还没记"}</div>
+                <NoteTags pros={item.pros} cons={item.cons} />
                 <div className="actions">
                   <Link className="btn primary" href={`/properties/${item.id}`}>打开</Link>
                   <Link className="btn" href={`/properties/${item.id}#fengshui`}>风水</Link>

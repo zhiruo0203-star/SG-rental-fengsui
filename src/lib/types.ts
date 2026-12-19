@@ -1,5 +1,6 @@
 export const PROPERTY_TYPES = ["Condo", "HDB", "Landed", "Serviced Apt"] as const;
-export const STATUSES = ["待看", "联系中", "已看", "备选", "已淘汰", "已定"] as const;
+export const STATUSES = ["满意", "待确认", "淘汰"] as const;
+export const DECISION_STATUSES = STATUSES;
 export const FURNISHINGS = ["全配", "半配", "空房"] as const;
 export const LEASE_TERMS = ["1年", "2年"] as const;
 export const DISTRICTS = Array.from({ length: 28 }, (_, i) => `D${String(i + 1).padStart(2, "0")}`);
@@ -41,6 +42,7 @@ export type Property = {
   agentPhone: string | null;
   listingUrl: string | null;
   coverImageUrl: string | null;
+  floorplanImageUrl: string | null;
   address: string | null;
   description: string | null;
   notes: string | null;
@@ -76,6 +78,7 @@ export type PropertyInput = {
   agentPhone?: string | null;
   listingUrl?: string | null;
   coverImageUrl?: string | null;
+  floorplanImageUrl?: string | null;
   address?: string | null;
   description?: string | null;
   notes?: string | null;

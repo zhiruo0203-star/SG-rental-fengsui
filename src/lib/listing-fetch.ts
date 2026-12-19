@@ -17,6 +17,7 @@ export type ListingFetchResult =
       district: string | null;
       nearestMrt: string | null;
       coverImage: string | null;
+      floorPlanImage: string | null;
       description: string | null;
       propertyType: string | null;
       furnishing: string | null;
@@ -133,6 +134,21 @@ function jsonLdBits(html: string): string {
     .slice(0, 20000);
 }
 
+function extractFloorPlan($: ReturnType<typeof load>, html: string, base: string): string | null {
+  const candidates = [
+    ...$("img")
+      .map((_, el) => $(el).attr("src") || $(el).attr("data-src") || "")
+      .get(),
+    ...[...html.matchAll(/https:\/\/[^"'\\\s]+UFLOO\.[^"'\\\s]+/gi)].map((match) => match[0]),
+  ];
+  for (const candidate of candidates) {
+    if (!/UFLOO|floor.?plan|floorplan/i.test(candidate)) continue;
+    const safe = safeCover(candidate, base);
+    if (safe) return safe;
+  }
+  return null;
+}
+
 function safeCover(url: string | null, base: string): string | null {
   if (!url) return null;
   try {
@@ -227,6 +243,7 @@ export async function fetchListing(rawUrl: string): Promise<ListingFetchResult> 
     const description =
       meta($, ["og:description", "description", "twitter:description"]) || null;
     const coverImage = safeCover(meta($, ["og:image", "twitter:image"]), page.url);
+    const floorPlanImage = extractFloorPlan($, page.html, page.url);
     const blob = [title, description, jsonLdBits(page.html), $("body").text().slice(0, 8000)].filter(Boolean).join("\n");
     const extracted = extractFromText(blob);
     const agent = extractAgentFromPage($, page.html);
@@ -242,6 +259,7 @@ export async function fetchListing(rawUrl: string): Promise<ListingFetchResult> 
       district: extracted.district,
       nearestMrt: extracted.nearestMrt,
       coverImage,
+      floorPlanImage,
       description: (description || extracted.description)?.slice(0, 2000) ?? null,
       propertyType: extracted.propertyType,
       furnishing: extracted.furnishing,
