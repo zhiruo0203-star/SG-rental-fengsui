@@ -3,7 +3,15 @@ import type { Viewer } from "./auth";
 import { createProperty, listProperties } from "./properties";
 import type { PropertyInput } from "./types";
 
-const SEED_VERSION = 6;
+const SEED_VERSION = 7;
+const PRIVACY_SEED_VERSION = 6;
+const CARIBBEAN_LISTING_URL = "https://www.propertyguru.com.sg/l/500248996";
+const CARIBBEAN_NAME = "Caribbean at Keppel Bay (Penthouse)";
+const CARIBBEAN_PREVIOUS_PROS = [
+  { id: "p1", text: "顶层复式 3,208 sqft" },
+  { id: "p2", text: "私人电梯" },
+  { id: "p3", text: "屋顶露台" },
+];
 
 const FLOORPLAN_BY_LISTING: Record<string, string> = {
   "https://www.propertyguru.com.sg/l/500335472": "/floorplans/500335472.jpg",
@@ -61,7 +69,7 @@ const STARTER_LISTINGS: PropertyInput[] = [
     monthlyRent: 13900,
     sizeSqft: 3208,
     bedrooms: 4,
-    status: "待确认",
+    status: "淘汰",
     agentName: null,
     agentPhone: null,
     listingUrl: "https://www.propertyguru.com.sg/l/500248996",
@@ -76,8 +84,13 @@ const STARTER_LISTINGS: PropertyInput[] = [
       { id: "p1", text: "顶层复式 3,208 sqft" },
       { id: "p2", text: "私人电梯" },
       { id: "p3", text: "屋顶露台" },
+      { id: "p4", text: "天台视野很好" },
     ],
-    cons: [],
+    cons: [
+      { id: "c1", text: "套内仅约1700+ sqft" },
+      { id: "c2", text: "天台占了一大半" },
+      { id: "c3", text: "房间偏小" },
+    ],
   },
   {
     name: "Elizabeth Heights",
@@ -354,6 +367,46 @@ async function scrubSeededListings(viewer: Viewer) {
   }
 }
 
+async function backfillCaribbeanDecision(viewer: Viewer) {
+  const listing = STARTER_LISTINGS.find((item) => item.listingUrl === CARIBBEAN_LISTING_URL);
+  if (!listing) return;
+  await sql(
+    `update properties set
+       status = '淘汰',
+       pros = $1::jsonb,
+       cons = $2::jsonb,
+       updated_at = now()
+     where owner_sub = $3 and stage = $4
+       and listing_url = $5
+       and name = $6
+       and status = '待确认'
+       and coalesce(unit_number, '') = ''
+       and coalesce(agent_name, '') = ''
+       and coalesce(agent_phone, '') = ''
+       and coalesce(notes, '') = ''
+       and coalesce(viewing_notes, '') = ''
+       and viewing_at is null
+       and coalesce(viewing_location_note, '') = ''
+       and (
+         pros = $7::jsonb
+         or pros = $1::jsonb
+       )
+       and (
+         cons = '[]'::jsonb
+         or cons = $2::jsonb
+       )`,
+    [
+      JSON.stringify(listing.pros ?? []),
+      JSON.stringify(listing.cons ?? []),
+      viewer.sub,
+      viewer.stage,
+      CARIBBEAN_LISTING_URL,
+      CARIBBEAN_NAME,
+      JSON.stringify(CARIBBEAN_PREVIOUS_PROS),
+    ],
+  );
+}
+
 async function seedStarterListings(viewer: Viewer) {
   const existing = (await listProperties(viewer)).map((item) => ({ name: item.name, listingUrl: item.listingUrl }));
   for (const listing of STARTER_LISTINGS) {
@@ -366,11 +419,15 @@ async function seedStarterListings(viewer: Viewer) {
 export async function ensureSamples(viewer: Viewer) {
   await sql(`delete from properties where owner_sub=$1 and stage=$2 and is_sample=true`, [viewer.sub, viewer.stage]);
   const pref = await prefs(viewer);
-  if ((pref?.seed_version ?? 0) < SEED_VERSION) {
+  const version = pref?.seed_version ?? 0;
+  if (version < SEED_VERSION) {
     await seedStarterListings(viewer);
     await fillCoverImages(viewer);
     await fillFloorplanImages(viewer);
-    await scrubSeededListings(viewer);
+    if (version < PRIVACY_SEED_VERSION) {
+      await scrubSeededListings(viewer);
+    }
+    await backfillCaribbeanDecision(viewer);
     await markSeeded(viewer);
   } else {
     await fillCoverImages(viewer);
@@ -388,5 +445,6 @@ export async function restoreSamples(viewer: Viewer) {
   await fillCoverImages(viewer);
   await fillFloorplanImages(viewer);
   await scrubSeededListings(viewer);
+  await backfillCaribbeanDecision(viewer);
   await markSeeded(viewer);
 }
