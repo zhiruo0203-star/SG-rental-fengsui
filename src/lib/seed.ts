@@ -3,9 +3,18 @@ import type { Viewer } from "./auth";
 import { createProperty, listProperties } from "./properties";
 import type { PropertyInput } from "./types";
 
-const SEED_VERSION = 8;
+const SEED_VERSION = 9;
 const PRIVACY_SEED_VERSION = 6;
 const CARIBBEAN_SEED_VERSION = 7;
+const ELIZABETH_SEED_VERSION = 9;
+const ELIZABETH_LISTING_URL = "https://www.propertyguru.com.sg/l/500348276";
+const ELIZABETH_NAME = "Elizabeth Heights";
+const ELIZABETH_PREVIOUS_PROS = [
+  { id: "p1", text: "永久地契 Freehold" },
+  { id: "p2", text: "4房全带独立卫浴" },
+  { id: "p3", text: "2,530 sqft" },
+  { id: "p4", text: "近 Orchard MRT" },
+];
 const CARIBBEAN_LISTING_URL = "https://www.propertyguru.com.sg/l/500248996";
 const CARIBBEAN_NAME = "Caribbean at Keppel Bay (Penthouse)";
 const CARIBBEAN_PREVIOUS_PROS = [
@@ -113,17 +122,21 @@ const STARTER_LISTINGS: PropertyInput[] = [
     coverImageUrl: "/covers/500348276.jpg",
     address: "D09 · Orchard",
     description: "永久地契 Freehold Condo，4房全带独立卫浴，2,530 sqft，近 Orchard MRT。",
-    notes: null,
+    notes: "目标议价 ≤ S$10,000/月（待共同确认）",
     viewingNotes: null,
     viewingAt: null,
     viewingLocationNote: null,
     pros: [
-      { id: "p1", text: "永久地契 Freehold" },
-      { id: "p2", text: "4房全带独立卫浴" },
-      { id: "p3", text: "2,530 sqft" },
-      { id: "p4", text: "近 Orchard MRT" },
+      { id: "p1", text: "新装修" },
+      { id: "p2", text: "极简风格" },
+      { id: "p3", text: "室内很新体感舒适" },
     ],
-    cons: [],
+    cons: [
+      { id: "c1", text: "小区极老像HDB" },
+      { id: "c2", text: "房间偏小" },
+      { id: "c3", text: "价格高于同小区S$1k-2k" },
+      { id: "c4", text: "双业主可能出售风险" },
+    ],
   },
   {
     name: "Elizabeth Heights (High-Floor Corner Duplex · S$9,500)",
@@ -504,6 +517,42 @@ async function backfillCaribbeanDecision(viewer: Viewer) {
   );
 }
 
+async function backfillElizabethTags(viewer: Viewer) {
+  const listing = STARTER_LISTINGS.find((item) => item.listingUrl === ELIZABETH_LISTING_URL);
+  if (!listing) return;
+  await sql(
+    `update properties set
+       pros = $1::jsonb,
+       cons = $2::jsonb,
+       notes = case
+         when coalesce(notes, '') = '' or notes = $8 then $8
+         else notes
+       end,
+       updated_at = now()
+     where owner_sub = $3 and stage = $4
+       and listing_url = $5
+       and name = $6
+       and (
+         pros = $7::jsonb
+         or pros = $1::jsonb
+       )
+       and (
+         cons = '[]'::jsonb
+         or cons = $2::jsonb
+       )`,
+    [
+      JSON.stringify(listing.pros ?? []),
+      JSON.stringify(listing.cons ?? []),
+      viewer.sub,
+      viewer.stage,
+      ELIZABETH_LISTING_URL,
+      ELIZABETH_NAME,
+      JSON.stringify(ELIZABETH_PREVIOUS_PROS),
+      listing.notes ?? null,
+    ],
+  );
+}
+
 async function seedStarterListings(viewer: Viewer) {
   const existing = (await listProperties(viewer)).map((item) => ({ name: item.name, listingUrl: item.listingUrl }));
   for (const listing of STARTER_LISTINGS) {
@@ -527,6 +576,9 @@ export async function ensureSamples(viewer: Viewer) {
     if (version < CARIBBEAN_SEED_VERSION) {
       await backfillCaribbeanDecision(viewer);
     }
+    if (version < ELIZABETH_SEED_VERSION) {
+      await backfillElizabethTags(viewer);
+    }
     await markSeeded(viewer);
   } else {
     await fillCoverImages(viewer);
@@ -545,5 +597,6 @@ export async function restoreSamples(viewer: Viewer) {
   await fillFloorplanImages(viewer);
   await scrubSeededListings(viewer);
   await backfillCaribbeanDecision(viewer);
+  await backfillElizabethTags(viewer);
   await markSeeded(viewer);
 }

@@ -144,6 +144,7 @@ export default function HomePage() {
                 </div>
                 {item.fengShuiHeadline ? <div className="meta">{item.fengShuiHeadline}</div> : null}
                 <NoteTags pros={item.pros} cons={item.cons} />
+                {item.notes ? <div className="meta">{item.notes}</div> : null}
                 <div className="actions">
                   <Link className="btn primary" href={`/properties/${item.id}`}>打开</Link>
                   <Link className="btn" href={`/properties/${item.id}#fengshui`}>风水</Link>

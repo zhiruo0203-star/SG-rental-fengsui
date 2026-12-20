@@ -122,6 +122,7 @@ export default function ComparePage() {
               <tr><td>风水</td>{rows.map((item) => <td key={item.id}>{item.fengShuiScore ?? "—"}<div className="meta">{item.fengShuiHeadline}</div></td>)}</tr>
               <tr><td>优点</td>{rows.map((item) => <td key={item.id}><NoteTags pros={item.pros} cons={[]} /></td>)}</tr>
               <tr><td>缺点</td>{rows.map((item) => <td key={item.id}><NoteTags pros={[]} cons={item.cons} /></td>)}</tr>
+              <tr><td>备注</td>{rows.map((item) => <td key={item.id}>{item.notes || "—"}</td>)}</tr>
               <tr><td>中介</td>{rows.map((item) => <td key={item.id}>{item.agentName || "—"}<div className="meta">{item.agentPhone || ""}</div></td>)}</tr>
               <tr>
                 <td>联系</td>

@@ -160,6 +160,7 @@ export default function PropertyDetailPage() {
             <span>{property.fengShuiScore != null ? `风水 ${property.fengShuiScore}` : "未做风水"}</span>
           </div>
           <NoteTags pros={property.pros} cons={property.cons} />
+          {property.notes ? <p className="meta">{property.notes}</p> : null}
           {property.floorplanImageUrl || property.floorplanPhotoId ? (
             <div className="floorplan-preview">
               <img
