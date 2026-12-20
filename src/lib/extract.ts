@@ -1,8 +1,9 @@
 import { findMrt } from "./mrt";
-import { normalizeSgPhone } from "./phone";
+import { extractWhatsAppUrl, normalizeAgentContact, normalizeSgPhone, parseWhatsAppUrl } from "./phone";
 
 export type ExtractedListing = {
   name: string | null;
+  unitNumber: string | null;
   monthlyRent: number | null;
   sizeSqft: number | null;
   bedrooms: number | null;
@@ -12,8 +13,11 @@ export type ExtractedListing = {
   walkMinutes: number | null;
   propertyType: string | null;
   furnishing: string | null;
+  agentName: string | null;
   agentPhone: string | null;
   listingUrl: string | null;
+  coverImage: string | null;
+  floorPlanImage: string | null;
   viewingNotes: string | null;
   description: string | null;
   links: string[];
@@ -41,6 +45,17 @@ export function isListingHost(hostname: string): boolean {
   return allowed.includes(host);
 }
 
+export function extractListingUrl(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const direct = safeListingUrl(raw);
+  if (direct) return direct;
+  for (const link of extractLinks(raw)) {
+    const safe = safeListingUrl(link);
+    if (safe) return safe;
+  }
+  return null;
+}
+
 export function safeListingUrl(raw: string | null | undefined): string | null {
   if (!raw) return null;
   try {
@@ -61,6 +76,29 @@ function firstNumber(match: RegExpMatchArray | null): number | null {
   if (!match) return null;
   const n = Number(String(match[1]).replace(/,/g, ""));
   return Number.isFinite(n) ? n : null;
+}
+
+function formatUnitHash(floor: string, unit: string): string {
+  const floorPart = floor.replace(/\D/g, "").padStart(2, "0");
+  const digits = unit.replace(/[A-Za-z]+$/g, "");
+  const suffix = unit.slice(digits.length).toUpperCase();
+  return `#${floorPart}-${digits.padStart(2, "0")}${suffix}`;
+}
+
+export function extractUnitNumber(text: string): string | null {
+  const hashMatch = text.match(/#\s*(\d{1,2})\s*[-–—]\s*(\d{1,3}[A-Za-z]?)/);
+  const unit = hashMatch ? formatUnitHash(hashMatch[1], hashMatch[2]) : null;
+
+  const blockMatch =
+    text.match(/\b(?:blk|block)\.?\s*([A-Za-z]?\d{1,4}[A-Za-z]?)\b/i) ??
+    text.match(/(\d{1,4}[A-Za-z]?)\s*栋/);
+  const block = blockMatch ? `Blk ${blockMatch[1].toUpperCase()}` : null;
+
+  const towerMatch = text.match(/\bTower\s+([A-Za-z0-9]{1,4})\b/i);
+  const tower = towerMatch ? `Tower ${towerMatch[1].toUpperCase()}` : null;
+
+  const parts = [block ?? tower, unit].filter(Boolean);
+  return parts.length ? parts.join(" ") : null;
 }
 
 export function extractFromText(text: string): ExtractedListing {
@@ -103,8 +141,16 @@ export function extractFromText(text: string): ExtractedListing {
   else if (/partial(?:ly)?\s*furnish|半配/i.test(text)) furnishing = "半配";
   else if (/unfurnish|bare|空房|无家具/i.test(text)) furnishing = "空房";
 
+  const waUrl = extractWhatsAppUrl(text);
+  const waPhone = waUrl ? parseWhatsAppUrl(waUrl)?.phone : null;
   const phoneMatch = text.match(/(?:\+?65[\s-]*)?([689]\d{3}[\s-]?\d{4})/);
-  const agentPhone = phoneMatch ? normalizeSgPhone(phoneMatch[0]) : null;
+  const agentPhone = normalizeAgentContact(waPhone) ?? (phoneMatch ? normalizeSgPhone(phoneMatch[0]) : null);
+  const agentNameMatch = text.match(/(?:agent|中介|listed by|listing agent|contact person|联络人)\s*[:：\-]?\s*([A-Za-z\u4e00-\u9fff][A-Za-z\u4e00-\u9fff .'-]{1,40})/i);
+  const agentName = agentNameMatch?.[1]
+    ?.replace(/\s+https?:?.*$/i, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 60) || null;
 
   const viewingMatch = text.match(/((?:viewing|看房|约看|appointment)[^.\n]{0,40}|\b(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\b[^.\n]{0,24}\d{1,2}(?::\d{2})?\s*(?:am|pm)?)/i);
   const viewingLine = viewingMatch?.[0]?.trim() ?? null;
@@ -117,6 +163,7 @@ export function extractFromText(text: string): ExtractedListing {
 
   return {
     name: nameLine ?? null,
+    unitNumber: extractUnitNumber(text),
     monthlyRent: rent && rent >= 500 && rent <= 50000 ? rent : null,
     sizeSqft: sqft && sqft >= 150 && sqft <= 20000 ? sqft : null,
     bedrooms: bedrooms !== null && bedrooms >= 0 && bedrooms <= 10 ? bedrooms : null,
@@ -126,8 +173,11 @@ export function extractFromText(text: string): ExtractedListing {
     walkMinutes: walkMinutes !== null && walkMinutes <= 60 ? walkMinutes : null,
     propertyType,
     furnishing,
+    agentName,
     agentPhone,
     listingUrl,
+    coverImage: null,
+    floorPlanImage: null,
     viewingNotes: viewingLine ?? null,
     description: text.trim().slice(0, 4000) || null,
     links,

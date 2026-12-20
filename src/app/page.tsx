@@ -2,9 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { api, money, photoUrl, unitPrice } from "@/lib/client";
-import { whatsappLink } from "@/lib/phone";
-import { DISTRICTS, PROPERTY_TYPES, STATUSES, type Property } from "@/lib/types";
+import { CoverImage } from "@/components/CoverImage";
+import { NoteTags } from "@/components/NoteTags";
+import { StatusToggle } from "@/components/StatusToggle";
+import { ViewingBadge } from "@/components/ViewingBadge";
+import { WhatsAppButton } from "@/components/WhatsAppButton";
+import { api, money, unitPrice } from "@/lib/client";
+import { DISTRICTS, PROPERTY_TYPES, STATUSES, type Property, type Status } from "@/lib/types";
 
 export default function HomePage() {
   const [properties, setProperties] = useState<Property[]>([]);
@@ -36,7 +40,7 @@ export default function HomePage() {
       if (status !== "全部" && item.status !== status) return false;
       if (district !== "全部" && item.district !== district) return false;
       if (type !== "全部" && item.propertyType !== type) return false;
-      if (query && !`${item.name} ${item.nearestMrt} ${item.address}`.toLowerCase().includes(query.toLowerCase())) return false;
+      if (query && !`${item.name} ${item.unitNumber} ${item.nearestMrt} ${item.address}`.toLowerCase().includes(query.toLowerCase())) return false;
       return true;
     });
     return filtered.sort((a, b) => {
@@ -46,8 +50,6 @@ export default function HomePage() {
       return b.updatedAt.localeCompare(a.updatedAt);
     });
   }, [properties, status, district, type, query, sort]);
-
-  const hasSamples = properties.some((item) => item.isSample);
 
   return (
     <main className="page">
@@ -59,48 +61,22 @@ export default function HomePage() {
         <Link className="btn primary" href="/properties/new">新增房源</Link>
       </div>
 
-      {!loaded ? <div className="panel empty">正在打开看房清单…</div> : hasSamples ? (
-        <div className="notice">
-          下面带有「示例房源」的是练习数据，方便先试对比表和风水罗盘。
-          <button
-            className="btn amber"
-            style={{ marginLeft: 10 }}
-            onClick={async () => {
-              const data = await api<{ properties: Property[] }>("/api/samples", {
-                method: "POST",
-                body: JSON.stringify({ action: "clear" }),
-              });
-              setProperties(data.properties);
-            }}
-          >
-            一键清除示例
-          </button>
-        </div>
-      ) : (
-        <div className="notice ok">
-          示例已清除。
-          <button
-            className="btn"
-            style={{ marginLeft: 10 }}
-            onClick={async () => {
-              const data = await api<{ properties: Property[] }>("/api/samples", {
-                method: "POST",
-                body: JSON.stringify({ action: "restore" }),
-              });
-              setProperties(data.properties);
-            }}
-          >
-            恢复示例房源
-          </button>
-        </div>
-      )}
+      {!loaded ? <div className="panel empty">正在打开看房清单…</div> : null}
 
       <div className="toolbar">
-        <input placeholder="搜索楼盘或地铁" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <select value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option>全部</option>
-          {STATUSES.map((item) => <option key={item}>{item}</option>)}
-        </select>
+        <input placeholder="搜索楼盘、门牌或地铁" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <div className="status-toggle" role="group" aria-label="按状态筛选">
+          {["全部", ...STATUSES].map((item) => (
+            <button
+              key={item}
+              type="button"
+              className={`status-toggle-btn ${item === "满意" ? "good" : item === "淘汰" ? "out" : "wait"} ${status === item ? "on" : ""}`}
+              onClick={() => setStatus(item)}
+            >
+              {item}
+            </button>
+          ))}
+        </div>
         <select value={district} onChange={(e) => setDistrict(e.target.value)}>
           <option>全部</option>
           {DISTRICTS.map((item) => <option key={item}>{item}</option>)}
@@ -122,21 +98,34 @@ export default function HomePage() {
 
       <div className="grid">
         {visible.map((item) => {
-          const wa = whatsappLink(item.agentPhone);
           return (
             <article className="card" key={item.id}>
-              {item.coverPhotoId ? (
-                <img className="cover" src={photoUrl(item.coverPhotoId)} alt={item.name} />
-              ) : (
-                <div className="cover" />
-              )}
+              <CoverImage property={item} className="cover" />
               <div className="card-body">
                 <div className="row">
                   <h2>{item.name}</h2>
                   {item.isSample ? <span className="pill sample">示例房源</span> : null}
                 </div>
+                <ViewingBadge
+                  property={item}
+                  onSaved={(next) => setProperties((prev) => prev.map((row) => (row.id === next.id ? next : row)))}
+                />
+                {item.unitNumber ? <div className="unit-no">{item.unitNumber}</div> : <div className="meta">门牌未填</div>}
+                <StatusToggle
+                  value={item.status}
+                  onChange={(next: Status) => {
+                    setProperties((prev) => prev.map((row) => (row.id === item.id ? { ...row, status: next } : row)));
+                    void api<{ property: Property }>(`/api/properties/${item.id}`, {
+                      method: "PATCH",
+                      body: JSON.stringify({ status: next }),
+                    }).then((data) => {
+                      setProperties((prev) => prev.map((row) => (row.id === item.id ? data.property : row)));
+                    }).catch(() => {
+                      void load();
+                    });
+                  }}
+                />
                 <div className="meta">
-                  <span className="pill">{item.status}</span>
                   <span>{item.propertyType}</span>
                   <span>{item.district || "邮区未填"}</span>
                   <span>{item.nearestMrt || "地铁未填"}{item.walkMinutes != null ? ` · ${item.walkMinutes} 分钟` : ""}</span>
@@ -154,11 +143,13 @@ export default function HomePage() {
                   )}
                 </div>
                 {item.fengShuiHeadline ? <div className="meta">{item.fengShuiHeadline}</div> : null}
-                <div className="meta">优点：{item.pros.map((p) => p.text).join("、") || "还没记"}</div>
+                <NoteTags pros={item.pros} cons={item.cons} />
+                {item.notes ? <div className="meta">{item.notes}</div> : null}
                 <div className="actions">
                   <Link className="btn primary" href={`/properties/${item.id}`}>打开</Link>
                   <Link className="btn" href={`/properties/${item.id}#fengshui`}>风水</Link>
-                  {wa ? <a className="btn amber" href={wa} target="_blank" rel="noreferrer">WhatsApp 联系中介</a> : null}
+                  <WhatsAppButton phone={item.agentPhone} name={item.name} unitNumber={item.unitNumber} />
+                  {item.listingUrl ? <a className="btn" href={item.listingUrl} target="_blank" rel="noreferrer">PropertyGuru</a> : null}
                 </div>
               </div>
             </article>

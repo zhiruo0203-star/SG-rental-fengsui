@@ -7,7 +7,12 @@ export async function api<T>(url: string, init?: RequestInit): Promise<T> {
     },
   });
   const data = (await response.json().catch(() => ({}))) as T & { error?: string };
-  if (!response.ok) throw new Error(data.error || "请求失败");
+  if (!response.ok) {
+    if (response.status === 401 || data.error === "unauthorized") {
+      throw new Error("暂时读不到你的看房数据，请刷新页面后再试。");
+    }
+    throw new Error(data.error || "请求失败");
+  }
   return data;
 }
 

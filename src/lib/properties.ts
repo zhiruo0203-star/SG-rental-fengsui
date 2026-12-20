@@ -13,13 +13,17 @@ import {
   type PropertyType,
   type Status,
 } from "./types";
-import { normalizeSgPhone } from "./phone";
-import { safeListingUrl } from "./extract";
+import { normalizeAgentContact, normalizeSgPhone } from "./phone";
+import { cleanViewingAt } from "./viewing";
+import { extractListingUrl } from "./extract";
+import { safeCoverImageUrl } from "./covers";
+import { sniffImage } from "./images";
 
 type PropertyRow = {
   id: string | number;
   is_sample: boolean;
   name: string;
+  unit_number: string | null;
   property_type: string;
   district: string | null;
   nearest_mrt: string | null;
@@ -36,12 +40,16 @@ type PropertyRow = {
   agent_name: string | null;
   agent_phone: string | null;
   listing_url: string | null;
+  cover_image_url: string | null;
+  floorplan_image_url: string | null;
   address: string | null;
   description: string | null;
   notes: string | null;
   pros: NoteItem[] | string;
   cons: NoteItem[] | string;
   viewing_notes: string | null;
+  viewing_at: string | null;
+  viewing_location_note: string | null;
   feng_shui_score: number | null;
   feng_shui_headline: string | null;
   created_at: string | Date;
@@ -92,6 +100,7 @@ function mapProperty(row: PropertyRow, photos: PhotoMeta[]): Property {
     id: Number(row.id),
     isSample: Boolean(row.is_sample),
     name: row.name,
+    unitNumber: row.unit_number,
     propertyType: row.property_type as PropertyType,
     district: row.district,
     nearestMrt: row.nearest_mrt,
@@ -109,12 +118,16 @@ function mapProperty(row: PropertyRow, photos: PhotoMeta[]): Property {
     agentName: row.agent_name,
     agentPhone: row.agent_phone,
     listingUrl: row.listing_url,
+    coverImageUrl: row.cover_image_url,
+    floorplanImageUrl: row.floorplan_image_url,
     address: row.address,
     description: row.description,
     notes: row.notes,
     pros: asNotes(row.pros),
     cons: asNotes(row.cons),
     viewingNotes: row.viewing_notes,
+    viewingAt: cleanViewingAt(row.viewing_at),
+    viewingLocationNote: row.viewing_location_note,
     fengShuiScore: row.feng_shui_score,
     fengShuiHeadline: row.feng_shui_headline,
     coverPhotoId: cover?.id ?? null,
@@ -204,7 +217,7 @@ export function validatePropertyInput(input: PropertyInput, partial = false): { 
   if (input.rating != null && (input.rating < 1 || input.rating > 5 || !Number.isInteger(input.rating))) {
     return { ok: false, error: "评分须为 1 到 5 星。" };
   }
-  if (input.listingUrl && !safeListingUrl(input.listingUrl) && !/^https:\/\/example\.invalid\//.test(input.listingUrl)) {
+  if (input.listingUrl && !extractListingUrl(input.listingUrl) && !/^https:\/\/example\.invalid\//.test(input.listingUrl)) {
     // allow empty; non-allowlisted URLs are dropped rather than stored as open links
   }
   return {
@@ -212,8 +225,10 @@ export function validatePropertyInput(input: PropertyInput, partial = false): { 
     value: {
       ...input,
       name: name ?? input.name,
-      agentPhone: input.agentPhone ? normalizeSgPhone(input.agentPhone) ?? cleanText(input.agentPhone, 30) : null,
-      listingUrl: input.listingUrl ? safeListingUrl(input.listingUrl) : null,
+      agentPhone: input.agentPhone ? normalizeAgentContact(input.agentPhone) : null,
+      listingUrl: input.listingUrl ? extractListingUrl(input.listingUrl) : null,
+      coverImageUrl: input.coverImageUrl ? safeCoverImageUrl(input.coverImageUrl) : null,
+      floorplanImageUrl: input.floorplanImageUrl ? safeCoverImageUrl(input.floorplanImageUrl) : null,
     },
   };
 }
@@ -232,17 +247,19 @@ export async function createProperty(viewer: Viewer, input: PropertyInput, isSam
   const v = checked.value;
   const rows = await sql<PropertyRow>(
     `insert into properties (
-      owner_sub, stage, is_sample, name, property_type, district, nearest_mrt, walk_minutes,
+      owner_sub, stage, is_sample, name, unit_number, property_type, district, nearest_mrt, walk_minutes,
       monthly_rent, size_sqft, bedrooms, bathrooms, lease_term, move_in_date, furnishing, status,
-      rating, agent_name, agent_phone, listing_url, address, description, notes, pros, cons, viewing_notes
+      rating, agent_name, agent_phone, listing_url, cover_image_url, floorplan_image_url, address, description, notes, pros, cons, viewing_notes,
+      viewing_at, viewing_location_note
     ) values (
-      $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24::jsonb,$25::jsonb,$26
+      $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27::jsonb,$28::jsonb,$29,$30,$31
     ) returning *`,
     [
       viewer.sub,
       viewer.stage,
       isSample,
       v.name,
+      cleanText(v.unitNumber, 40),
       v.propertyType && PROPERTY_TYPES.includes(v.propertyType as PropertyType) ? v.propertyType : "Condo",
       v.district || null,
       cleanText(v.nearestMrt, 60),
@@ -254,17 +271,21 @@ export async function createProperty(viewer: Viewer, input: PropertyInput, isSam
       v.leaseTerm || null,
       v.moveInDate || null,
       v.furnishing || null,
-      v.status && STATUSES.includes(v.status as Status) ? v.status : "待看",
+      v.status && STATUSES.includes(v.status as Status) ? v.status : "待确认",
       v.rating ?? null,
       cleanText(v.agentName, 60),
       v.agentPhone || null,
       v.listingUrl || null,
+      v.coverImageUrl || null,
+      v.floorplanImageUrl || null,
       cleanText(v.address, 200),
       cleanText(v.description, 4000),
       cleanText(v.notes, 2000),
       JSON.stringify(cleanNotes(v.pros)),
       JSON.stringify(cleanNotes(v.cons)),
       cleanText(v.viewingNotes, 500),
+      cleanViewingAt(v.viewingAt),
+      cleanText(v.viewingLocationNote, 200),
     ],
   );
   return mapProperty(rows[0], []);
@@ -275,6 +296,7 @@ export async function updateProperty(viewer: Viewer, id: number, input: Property
   if (!existing) return null;
   const merged: PropertyInput = {
     name: input.name ?? existing.name,
+    unitNumber: input.unitNumber === undefined ? existing.unitNumber : input.unitNumber,
     propertyType: input.propertyType ?? existing.propertyType,
     district: input.district === undefined ? existing.district : input.district,
     nearestMrt: input.nearestMrt === undefined ? existing.nearestMrt : input.nearestMrt,
@@ -291,22 +313,27 @@ export async function updateProperty(viewer: Viewer, id: number, input: Property
     agentName: input.agentName === undefined ? existing.agentName : input.agentName,
     agentPhone: input.agentPhone === undefined ? existing.agentPhone : input.agentPhone,
     listingUrl: input.listingUrl === undefined ? existing.listingUrl : input.listingUrl,
+    coverImageUrl: input.coverImageUrl === undefined ? existing.coverImageUrl : input.coverImageUrl,
+    floorplanImageUrl: input.floorplanImageUrl === undefined ? existing.floorplanImageUrl : input.floorplanImageUrl,
     address: input.address === undefined ? existing.address : input.address,
     description: input.description === undefined ? existing.description : input.description,
     notes: input.notes === undefined ? existing.notes : input.notes,
     pros: input.pros ?? existing.pros,
     cons: input.cons ?? existing.cons,
     viewingNotes: input.viewingNotes === undefined ? existing.viewingNotes : input.viewingNotes,
+    viewingAt: input.viewingAt === undefined ? existing.viewingAt : input.viewingAt,
+    viewingLocationNote: input.viewingLocationNote === undefined ? existing.viewingLocationNote : input.viewingLocationNote,
   };
   const checked = validatePropertyInput(merged);
   if (!checked.ok) throw new Error(checked.error);
   const v = checked.value;
   await sql(
     `update properties set
-      name=$4, property_type=$5, district=$6, nearest_mrt=$7, walk_minutes=$8,
-      monthly_rent=$9, size_sqft=$10, bedrooms=$11, bathrooms=$12, lease_term=$13, move_in_date=$14,
-      furnishing=$15, status=$16, rating=$17, agent_name=$18, agent_phone=$19, listing_url=$20,
-      address=$21, description=$22, notes=$23, pros=$24::jsonb, cons=$25::jsonb, viewing_notes=$26,
+      name=$4, unit_number=$5, property_type=$6, district=$7, nearest_mrt=$8, walk_minutes=$9,
+      monthly_rent=$10, size_sqft=$11, bedrooms=$12, bathrooms=$13, lease_term=$14, move_in_date=$15,
+      furnishing=$16, status=$17, rating=$18, agent_name=$19, agent_phone=$20, listing_url=$21,
+      cover_image_url=$22, floorplan_image_url=$23, address=$24, description=$25, notes=$26, pros=$27::jsonb, cons=$28::jsonb, viewing_notes=$29,
+      viewing_at=$30, viewing_location_note=$31,
       updated_at=now()
      where id=$1 and owner_sub=$2 and stage=$3`,
     [
@@ -314,6 +341,7 @@ export async function updateProperty(viewer: Viewer, id: number, input: Property
       viewer.sub,
       viewer.stage,
       v.name,
+      cleanText(v.unitNumber, 40),
       v.propertyType,
       v.district || null,
       cleanText(v.nearestMrt, 60),
@@ -328,14 +356,18 @@ export async function updateProperty(viewer: Viewer, id: number, input: Property
       v.status,
       v.rating ?? null,
       cleanText(v.agentName, 60),
-      v.agentPhone ? normalizeSgPhone(v.agentPhone) ?? cleanText(v.agentPhone, 30) : null,
-      v.listingUrl ? safeListingUrl(v.listingUrl) : null,
+      v.agentPhone ? normalizeAgentContact(v.agentPhone) : null,
+      v.listingUrl ? extractListingUrl(v.listingUrl) : null,
+      v.coverImageUrl ? safeCoverImageUrl(v.coverImageUrl) : null,
+      v.floorplanImageUrl ? safeCoverImageUrl(v.floorplanImageUrl) : null,
       cleanText(v.address, 200),
       cleanText(v.description, 4000),
       cleanText(v.notes, 2000),
       JSON.stringify(cleanNotes(v.pros)),
       JSON.stringify(cleanNotes(v.cons)),
       cleanText(v.viewingNotes, 500),
+      cleanViewingAt(v.viewingAt),
+      cleanText(v.viewingLocationNote, 200),
     ],
   );
   return getProperty(viewer, id);
@@ -360,10 +392,10 @@ export async function insertPhoto(
   const property = await getProperty(viewer, propertyId);
   if (!property) return null;
   if (property.photos.length >= 16) throw new Error("每套房源最多保存 16 张图片。");
-  if (kind === "floorplan") {
+  if (kind === "floorplan" || kind === "cover") {
     await sql(
-      `update photos set kind='photo' where property_id=$1 and owner_sub=$2 and stage=$3 and kind='floorplan'`,
-      [propertyId, viewer.sub, viewer.stage],
+      `update photos set kind='photo' where property_id=$1 and owner_sub=$2 and stage=$3 and kind=$4`,
+      [propertyId, viewer.sub, viewer.stage, kind],
     );
   }
   const rows = await sql<{ id: string | number; kind: PhotoMeta["kind"]; mime: string; filename: string }>(
@@ -387,6 +419,34 @@ export async function getPhotoBytes(viewer: Viewer, photoId: number) {
     [photoId, viewer.sub, viewer.stage],
   );
   return rows[0] ?? null;
+}
+
+export async function attachRemoteCover(viewer: Viewer, propertyId: number, rawUrl: string | null | undefined) {
+  const url = safeCoverImageUrl(rawUrl);
+  if (!url || url.startsWith("/")) return;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const response = await fetch(url, {
+      method: "GET",
+      redirect: "manual",
+      signal: controller.signal,
+      headers: {
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+        referer: "https://www.propertyguru.com.sg/",
+        accept: "image/jpeg,image/png,image/webp",
+      },
+    });
+    if (!response.ok) return;
+    const bytes = Buffer.from(await response.arrayBuffer());
+    const sniffed = sniffImage(bytes);
+    if (!sniffed) return;
+    await insertPhoto(viewer, propertyId, "cover", sniffed.mime, `cover.${sniffed.ext}`, bytes);
+  } catch {
+    // Keep the cover URL even if the remote image cannot be copied.
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function deletePhoto(viewer: Viewer, photoId: number): Promise<boolean> {

@@ -3,10 +3,14 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { CoverImage } from "@/components/CoverImage";
+import { NoteTags } from "@/components/NoteTags";
+import { StatusToggle } from "@/components/StatusToggle";
 import { FengShuiStudio } from "@/components/FengShuiStudio";
 import { PropertyForm } from "@/components/PropertyForm";
+import { ViewingBadge } from "@/components/ViewingBadge";
+import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { api, money, photoUrl, unitPrice } from "@/lib/client";
-import { whatsappLink } from "@/lib/phone";
 import { CON_TAGS, PRO_TAGS, type NoteItem, type Property } from "@/lib/types";
 
 function NotesEditor({
@@ -84,8 +88,6 @@ export default function PropertyDetailPage() {
   if (error) return <main className="page"><p className="notice">{error}</p></main>;
   if (!property) return <main className="page"><p className="meta">正在打开房源…</p></main>;
 
-  const wa = whatsappLink(property.agentPhone);
-
   async function saveNotes(patch: Partial<Property>) {
     if (!property) return;
     const data = await api<{ property: Property }>(`/api/properties/${property.id}`, {
@@ -97,17 +99,35 @@ export default function PropertyDetailPage() {
 
   return (
     <main className="page">
+      <CoverImage property={property} className="detail-cover" />
+
       <div className="hero">
         <div>
           <h1>{property.name}</h1>
+          {property.unitNumber ? <div className="unit-no" style={{ marginTop: 8 }}>{property.unitNumber}</div> : <p className="meta">门牌未填</p>}
+          <div style={{ marginTop: 10 }}>
+            <ViewingBadge property={property} onSaved={setProperty} />
+          </div>
           <p>
             {property.isSample ? "示例房源 · " : ""}
-            {property.status} · {property.propertyType} · {property.district || "邮区未填"} · {money(property.monthlyRent)}/月
+            {property.propertyType} · {property.district || "邮区未填"} · {money(property.monthlyRent)}/月
             {property.pricePerSqft ? ` · ${unitPrice(property.pricePerSqft)}/sqft` : ""}
           </p>
+          <div style={{ marginTop: 10 }}>
+            <StatusToggle
+              value={property.status}
+              onChange={(next) => {
+                setProperty({ ...property, status: next });
+                void api<{ property: Property }>(`/api/properties/${property.id}`, {
+                  method: "PATCH",
+                  body: JSON.stringify({ status: next }),
+                }).then((data) => setProperty(data.property)).catch(() => void load());
+              }}
+            />
+          </div>
         </div>
         <div className="actions">
-          {wa ? <a className="btn amber" href={wa} target="_blank" rel="noreferrer">WhatsApp 联系中介</a> : null}
+          <WhatsAppButton phone={property.agentPhone} name={property.name} unitNumber={property.unitNumber} />
           <button className="btn" onClick={() => setEditing((v) => !v)}>{editing ? "收起编辑" : "编辑资料"}</button>
           <Link className="btn" href="/compare">去对比</Link>
         </div>
@@ -129,6 +149,7 @@ export default function PropertyDetailPage() {
       ) : (
         <section className="panel" style={{ padding: 16 }}>
           <div className="meta">
+            <span>{property.unitNumber || "门牌未填"}</span>
             <span>{property.nearestMrt || "地铁未填"} {property.walkMinutes != null ? `${property.walkMinutes} 分钟` : ""}</span>
             <span>{property.sizeSqft ?? "—"} sqft</span>
             <span>{property.bedrooms ?? "—"} 房 {property.bathrooms ?? "—"} 卫</span>
@@ -138,11 +159,26 @@ export default function PropertyDetailPage() {
             <span>{property.rating ? `${property.rating} 星` : "尚未评分"}</span>
             <span>{property.fengShuiScore != null ? `风水 ${property.fengShuiScore}` : "未做风水"}</span>
           </div>
+          <NoteTags pros={property.pros} cons={property.cons} />
+          {property.notes ? <p className="meta">{property.notes}</p> : null}
+          {property.floorplanImageUrl || property.floorplanPhotoId ? (
+            <div className="floorplan-preview">
+              <img
+                src={property.floorplanPhotoId ? photoUrl(property.floorplanPhotoId) : property.floorplanImageUrl || ""}
+                alt={`${property.name} 户型图`}
+              />
+              <a className="btn primary" href="#fengshui">打开风水罗盘</a>
+            </div>
+          ) : null}
           {property.fengShuiHeadline ? <p>{property.fengShuiHeadline}</p> : null}
           {property.description ? <p>{property.description}</p> : null}
+          {property.viewingLocationNote ? <p className="meta">集合地点：{property.viewingLocationNote}</p> : null}
           {property.viewingNotes ? <p className="meta">看房备注：{property.viewingNotes}</p> : null}
           {property.agentName || property.agentPhone ? <p className="meta">中介：{property.agentName || "未填"} {property.agentPhone || ""}</p> : null}
-          {property.listingUrl ? <p><a href={property.listingUrl} target="_blank" rel="noreferrer">打开原房源链接</a></p> : null}
+          <div className="actions">
+            <WhatsAppButton phone={property.agentPhone} name={property.name} unitNumber={property.unitNumber} />
+            {property.listingUrl ? <a className="btn" href={property.listingUrl} target="_blank" rel="noreferrer">打开原房源链接</a> : null}
+          </div>
         </section>
       )}
 
@@ -164,6 +200,23 @@ export default function PropertyDetailPage() {
             </div>
           ))}
         </div>
+        <label className="btn" style={{ display: "inline-block", marginTop: 10, marginRight: 8 }}>
+          上传封面
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            hidden
+            onChange={async (event) => {
+              const file = event.target.files?.[0];
+              if (!file) return;
+              const form = new FormData();
+              form.set("file", file);
+              form.set("kind", "cover");
+              await api(`/api/properties/${property.id}/photos`, { method: "POST", body: form });
+              await load();
+            }}
+          />
+        </label>
         <label className="btn" style={{ display: "inline-block", marginTop: 10 }}>
           上传照片
           <input

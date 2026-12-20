@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="640" viewBox="0 0 960 640">
-  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d7e4ea"/><stop offset="1" stop-color="#f4efe6"/></linearGradient></defs>
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2a2e"/><stop offset="1" stop-color="#111111"/></linearGradient></defs>
   <rect width="960" height="640" fill="url(#g)"/>
-  <rect x="180" y="80" width="600" height="480" fill="#f7f3ec" stroke="#cfc3b2"/>
-  <rect x="230" y="140" width="160" height="220" fill="#c5d5c8"/>
-  <rect x="420" y="140" width="160" height="220" fill="#d5cfc4"/>
-  <rect x="610" y="140" width="120" height="220" fill="#c5d5c8"/>
-  <rect x="230" y="390" width="500" height="110" fill="#e7ddd0"/>
-  <text x="480" y="600" text-anchor="middle" font-family="WenQuanYi Micro Hei, sans-serif" font-size="28" fill="#3d3832">示例 · 滨海湾公寓</text>
+  <rect x="180" y="80" width="600" height="480" fill="#fafafa" stroke="#c5a059"/>
+  <rect x="230" y="140" width="160" height="220" fill="#e8e2d5"/>
+  <rect x="420" y="140" width="160" height="220" fill="#d4d4d8"/>
+  <rect x="610" y="140" width="120" height="220" fill="#e8e2d5"/>
+  <rect x="230" y="390" width="500" height="110" fill="#fbf7ee"/>
+  <text x="480" y="600" text-anchor="middle" font-family="WenQuanYi Micro Hei, sans-serif" font-size="28" fill="#fbf7ee">示例 · 滨海湾公寓</text>
 </svg>
