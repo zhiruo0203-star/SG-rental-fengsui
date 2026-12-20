@@ -3,8 +3,9 @@ import type { Viewer } from "./auth";
 import { createProperty, listProperties } from "./properties";
 import type { PropertyInput } from "./types";
 
-const SEED_VERSION = 7;
+const SEED_VERSION = 8;
 const PRIVACY_SEED_VERSION = 6;
+const CARIBBEAN_SEED_VERSION = 7;
 const CARIBBEAN_LISTING_URL = "https://www.propertyguru.com.sg/l/500248996";
 const CARIBBEAN_NAME = "Caribbean at Keppel Bay (Penthouse)";
 const CARIBBEAN_PREVIOUS_PROS = [
@@ -28,6 +29,9 @@ const COVER_BY_LISTING: Record<string, string> = {
   "https://www.propertyguru.com.sg/l/24003284": "/covers/24003284.jpg",
   "https://www.propertyguru.com.sg/l/21121140": "/covers/21121140.jpg",
   "https://www.propertyguru.com.sg/l/24417920": "/covers/24417920.jpg",
+  "https://www.propertyguru.com.sg/listing/for-rent-elizabeth-heights-23312840": "/covers/23312840.jpg",
+  "https://www.propertyguru.com.sg/listing/for-rent-elizabeth-heights-23863505": "/covers/23863505.jpg",
+  "https://www.propertyguru.com.sg/listing/for-rent-elizabeth-heights-500346803": "/covers/500346803.jpg",
 };
 
 const STARTER_LISTINGS: PropertyInput[] = [
@@ -118,6 +122,99 @@ const STARTER_LISTINGS: PropertyInput[] = [
       { id: "p2", text: "4房全带独立卫浴" },
       { id: "p3", text: "2,530 sqft" },
       { id: "p4", text: "近 Orchard MRT" },
+    ],
+    cons: [],
+  },
+  {
+    name: "Elizabeth Heights (High-Floor Corner Duplex · S$9,500)",
+    unitNumber: null,
+    propertyType: "Condo",
+    district: "D09",
+    nearestMrt: "Orchard",
+    monthlyRent: 9500,
+    sizeSqft: 2572,
+    bedrooms: 4,
+    bathrooms: 4,
+    furnishing: "半配",
+    leaseTerm: "2年",
+    status: "待确认",
+    agentName: null,
+    agentPhone: null,
+    listingUrl: "https://www.propertyguru.com.sg/listing/for-rent-elizabeth-heights-23312840",
+    coverImageUrl: "/covers/23312840.jpg",
+    address: "D09 · Cairnhill Road",
+    description: "永久地契 Freehold。2,572 sqft，4房4卫，家庭厅加佣人房。高层边户复式，城市景。半装修，仅含冰箱、洗衣机、烘干机和烤箱。2年租约，可即刻入住。",
+    notes: null,
+    viewingNotes: null,
+    viewingAt: null,
+    viewingLocationNote: null,
+    pros: [
+      { id: "p1", text: "高层边户复式" },
+      { id: "p2", text: "Partial Furnished" },
+      { id: "p3", text: "城市景" },
+      { id: "p4", text: "价格低于S$11k" },
+      { id: "p5", text: "2年租约即刻入住" },
+    ],
+    cons: [],
+  },
+  {
+    name: "Elizabeth Heights (Renovated High-Floor Duplex · S$10,000)",
+    unitNumber: null,
+    propertyType: "Condo",
+    district: "D09",
+    nearestMrt: "Orchard",
+    monthlyRent: 10000,
+    sizeSqft: 2530,
+    bedrooms: 5,
+    bathrooms: 3,
+    furnishing: "半配",
+    status: "待确认",
+    agentName: null,
+    agentPhone: null,
+    listingUrl: "https://www.propertyguru.com.sg/listing/for-rent-elizabeth-heights-23863505",
+    coverImageUrl: "/covers/23863505.jpg",
+    address: "D09 · Cairnhill Road",
+    description: "永久地契 Freehold。2,530 sqft 高层边户复式，5房3卫。约2年前翻新，大理石与木地板，新空调并重新刷墙。半装修。租金可议。",
+    notes: null,
+    viewingNotes: null,
+    viewingAt: null,
+    viewingLocationNote: null,
+    pros: [
+      { id: "p1", text: "高层边户复式" },
+      { id: "p2", text: "Partial Furnished" },
+      { id: "p3", text: "2年前翻新" },
+      { id: "p4", text: "新空调新刷墙" },
+      { id: "p5", text: "价格低于S$11k" },
+    ],
+    cons: [],
+  },
+  {
+    name: "Elizabeth Heights (Renovated Greenery Duplex · S$11,000)",
+    unitNumber: null,
+    propertyType: "Condo",
+    district: "D09",
+    nearestMrt: "Orchard",
+    monthlyRent: 11000,
+    sizeSqft: 2530,
+    bedrooms: 4,
+    bathrooms: 4,
+    furnishing: "半配",
+    status: "待确认",
+    agentName: null,
+    agentPhone: null,
+    listingUrl: "https://www.propertyguru.com.sg/listing/for-rent-elizabeth-heights-500346803",
+    coverImageUrl: "/covers/500346803.jpg",
+    address: "D09 · Cairnhill Road",
+    description: "永久地契 Freehold。2,530 sqft，4房4卫加佣人房。已翻新复式，阳台朝绿景。半装修。租金可议。",
+    notes: null,
+    viewingNotes: null,
+    viewingAt: null,
+    viewingLocationNote: null,
+    pros: [
+      { id: "p1", text: "已翻新" },
+      { id: "p2", text: "阳台朝绿景" },
+      { id: "p3", text: "Partial Furnished" },
+      { id: "p4", text: "含佣人房" },
     ],
     cons: [],
   },
@@ -427,7 +524,9 @@ export async function ensureSamples(viewer: Viewer) {
     if (version < PRIVACY_SEED_VERSION) {
       await scrubSeededListings(viewer);
     }
-    await backfillCaribbeanDecision(viewer);
+    if (version < CARIBBEAN_SEED_VERSION) {
+      await backfillCaribbeanDecision(viewer);
+    }
     await markSeeded(viewer);
   } else {
     await fillCoverImages(viewer);
